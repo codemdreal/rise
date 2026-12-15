@@ -8,8 +8,7 @@ so it can be deployed on Dokploy (deploy.smecube.com) two ways.
 
 1. In Dokploy, go to the **Md Real** workspace → **Create** → **Compose**.
 2. Source: **GitHub** → repository `codemdreal/rise`, branch `main`,
-   Compose Path: `./docker-compose.yml`. (Dokploy needs its GitHub
-   connection authorised for this private repo.)
+   Compose Path: `./docker-compose.yml`.
 3. In the **Environment** tab, set real values (do not keep the defaults):
    ```
    DB_NAME=rise
@@ -18,7 +17,7 @@ so it can be deployed on Dokploy (deploy.smecube.com) two ways.
    DB_ROOT_PASSWORD=<choose-another-strong-password>
    APP_PORT=8080
    ```
-4. In the **Domains** tab, add your test domain (e.g. `rise-test.digi5.net`)
+4. In the **Domains** tab, add your test domain (e.g. `rise-test.example.com`)
    pointing to service **app**, container port **80**, HTTPS on.
    (Or skip the domain and test via `http://<server-ip>:8080` using APP_PORT.)
 5. Click **Deploy** and wait for both services (`app`, `db`) to be running.
@@ -28,7 +27,8 @@ so it can be deployed on Dokploy (deploy.smecube.com) two ways.
    - **Username:** value of `DB_USER`
    - **Password:** value of `DB_PASSWORD`
    - **DB prefix:** leave default (or empty)
-   - Then your name, email, login password, and the **purchase code** as usual.
+   - Then your name, email, and login password. Rise is open source, so
+     there is no purchase-code step.
 7. After installation, log in at `https://<your-domain>/` with the admin
    email/password you just created.
 
@@ -52,8 +52,8 @@ so it can be deployed on Dokploy (deploy.smecube.com) two ways.
    `/var/www/html` (persists installed state + uploads) — or at minimum
    `/var/www/html/writable` and `/var/www/html/files`, accepting that the
    installer-written config files reset on every redeploy.
-4. Deploy, open `/install`, and enter the MySQL host/credentials from step 1
-   plus the purchase code.
+4. Deploy, open `/install`, and enter the MySQL host/credentials from step 1.
+   There is no purchase-code step (open source).
 
 ## Notes
 

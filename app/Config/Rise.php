@@ -10,7 +10,10 @@ class Rise extends BaseConfig {
 
     public $app_settings_array = array(
         "app_version" => "4.2",
-        "app_update_url" => 'https://releases.fairsketch.com/rise/',
+        // Open source: no remote update/license server exists anymore.
+        // Kept as an empty setting for backwards compatibility with any
+        // customizations that may still read this key.
+        "app_update_url" => '',
         "updates_path" => './updates/',
     );
     public $app_csrf_exclude_uris = array(

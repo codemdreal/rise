@@ -11,30 +11,14 @@ class Updates extends Security_Controller {
 
     function index() {
 
+        // Rise is open source: there is no license/support verification and
+        // no remote update server. Only update zips placed manually in the
+        // local updates directory are listed here.
         $updates_info = $this->_get_updates_info();
 
         $view_data['supported_until'] = null;
         $view_data['has_support'] = false;
         $view_data['license_error'] = "";
-
-        if ($updates_info->error) {
-            $view_data['license_error'] = $updates_info->error;
-        } else {
-
-            $supported_until = $this->_get_support_info();
-
-            if ($supported_until && strlen($supported_until) == 10) {
-                $view_data['supported_until'] = format_to_date($supported_until, false);
-
-                $now = get_my_local_time();
-
-                $diff_seconds = strtotime($supported_until) - strtotime($now);
-
-                if ($diff_seconds > 0) {
-                    $view_data['has_support'] = true;
-                }
-            }
-        }
 
         $view_data['installable_updates'] = $updates_info->installable_updates;
         $view_data['downloadable_updates'] = $updates_info->downloadable_updates;
@@ -47,84 +31,21 @@ class Updates extends Security_Controller {
             $view_data['last4_digits_of_purchase_code'] = substr($item_purchase_code, -4);
         }
 
-        $view_data['installation_disabled'] = get_setting("disable_installation") ? true : false;
+        // Legacy setting from the licensed era; intentionally ignored now so
+        // existing installations are never blocked by it.
+        $view_data['installation_disabled'] = false;
 
         return $this->template->rander("updates/index", $view_data);
     }
 
-    private function _curl_get_contents($url, $download = false) {
-        $ch = curl_init();
-        $file_name = "";
-        $file_data = "";
-
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-        curl_setopt($ch, CURLOPT_URL, $url);
-        curl_setopt($ch, CURLOPT_HTTPGET, TRUE);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 30);
-        curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/4.0 (compatible; MSIE 5.01; Windows NT 5.0)");
-        curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-type: text/plain'));
-
-        if ($download) {
-
-            // Extract filename from headers
-            curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($ch, $header) use (&$file_name) {
-                if (preg_match('/^Content-Disposition:.*filename="([^"]+)"/i', $header, $matches)) {
-                    $file_name = $matches[1];
-                }
-                return strlen($header);
-            });
-
-            // Stream each chunk 
-            curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($ch, $chunk) use (&$file_data) {
-                $file_data .= $chunk;  // append chunk 
-                return strlen($chunk);
-            });
-        } else {
-
-            curl_setopt($ch, CURLOPT_HEADER, 0);
-        }
-
-        $data = curl_exec($ch);
-
-        if ($download) {
-            $data = array("data" => $file_data, "file_name" => $file_name);
-        }
-
-        return $data;
-    }
-
-    private function _get_release_contents($url, $download = false) {
-        $curl_data = $this->_curl_get_contents($url, $download);
-
-        //try with file_get_contents 
-        if (!$curl_data) {
-            try {
-                $curl_data = file_get_contents($url);
-            } catch (\Exception $e) {
-                log_message("error", $e->getMessage());
-                $curl_data = null;
-            }
-        }
-
-        return $curl_data;
-    }
-
-    private function _get_support_info() {
-
-        $url = $this->_get_verification_url("update", 1);
-
-        return $this->_get_release_contents($url);
-    }
-
     private function _get_updates_info() {
-
-        ini_set('max_execution_time', 180);
 
         $current_version = get_setting("app_version");
 
-        $url = $this->_get_verification_url("update");
-
         $local_updates_dir = get_setting("updates_path");
+        if (!$local_updates_dir) {
+            $local_updates_dir = './updates/';
+        }
 
         $error = "";
         $next_installable_version = "";
@@ -132,52 +53,25 @@ class Updates extends Security_Controller {
         $installable_updates = array();
         $downloadable_updates = array();
 
-
-        $disable_installation = get_setting("disable_installation");
-        if ($disable_installation) {
-
-            $error = "You've disabled the license for this site.";
-        } else {
-
-            //check updates
-            $releases = $this->_get_release_contents($url);
-
-            if ($releases) {
-
-                //explode the string to get the released versions
-                $releases = array_filter(explode("<br />", $releases));
-
-                if (isset($releases[0]) && $releases[0] === "verification_failed") {
-                    $error = "Sorry, we are unable to verify your license.";
-                } else {
-                    //check none installed version
-
-                    foreach ($releases as $version) {
-                        //compare current version with updates
-                        if (version_compare($version, $current_version) > 0) {
-                            if (!$next_installable_version) {
-                                $next_installable_version = $version;
-                            }
-                            $none_installed_versions[] = $version;
-                        }
-                    }
-
-                    //now we have a list of all none installed version
-                    //check the local file if the updates are already downloaded
-                    foreach ($none_installed_versions as $version) {
-
-                        // Look for any .zip file that starts with the version number
-                        $matching_files = glob($local_updates_dir . $version . '*.zip');
-                        if (!empty($matching_files)) {
-                            $installable_updates[] = $version;
-                        } else {
-                            $downloadable_updates[] = $version;
-                        }
-                    }
+        // No remote update/license server exists anymore (open source).
+        // Discover update zips already placed in the local updates directory.
+        // Filenames are expected to start with the version number, optionally
+        // followed by "-<hash>", e.g. "4.3.zip" or "4.3-abc12.zip".
+        $matching_files = glob($local_updates_dir . '*.zip');
+        if ($matching_files) {
+            foreach ($matching_files as $matching_file) {
+                $file_name = basename($matching_file, '.zip');
+                $version = trim(explode('-', $file_name)[0]);
+                if ($version && preg_match('/^\d+(\.\d+)*$/', $version) && version_compare($version, $current_version) > 0 && !in_array($version, $none_installed_versions, true)) {
+                    $none_installed_versions[] = $version;
                 }
-            } else {
-                $error = "Sorry, we are unable to verify your license.";
             }
+        }
+
+        usort($none_installed_versions, 'version_compare');
+        if (!empty($none_installed_versions)) {
+            $next_installable_version = $none_installed_versions[0];
+            $installable_updates = $none_installed_versions;
         }
 
         $info = new \stdClass();
@@ -193,49 +87,29 @@ class Updates extends Security_Controller {
     function download_updates($version = "") {
 
         $local_updates_dir = get_setting("updates_path");
+        if (!$local_updates_dir) {
+            $local_updates_dir = './updates/';
+        }
 
         // Look for any .zip file that starts with the version number
-        $matching_files = glob($local_updates_dir . $version . '*.zip');
+        $matching_files = $version ? glob($local_updates_dir . $version . '*.zip') : array();
         if (!empty($matching_files)) {
 
             echo json_encode(array("success" => true, 'message' => "File already exists"));
         } else {
 
-            ini_set('max_execution_time', 300); //300 seconds 
-
-            $download_url = $this->_get_verification_url("download", 0, $version);
-
-            //get updates from remote
-            $new_update = $this->_get_release_contents($download_url, true);
-
-            $data = get_array_value($new_update, 'data');
-            $file_name = get_array_value($new_update, 'file_name');
-            if (!($new_update && $data && $file_name)) {
-                echo json_encode(array("success" => false, 'message' => "Sorry, Version - $version download has been failed!"));
-                exit();
-            }
-
-            $update_zip = $local_updates_dir . $file_name;
-
-            //crate updates folder if required
-            if (!is_dir($local_updates_dir)) {
-                if (!@mkdir($local_updates_dir)) {
-                    echo json_encode(array("success" => false, 'message' => "Permission denied: $local_updates_dir directory is not writeable! Please set the writeable permission to the directory"));
-                    exit();
-                }
-            }
-
-            if (file_put_contents($update_zip, $data)) {
-                echo json_encode(array("success" => true, 'message' => "Downloaded version-" . $version));
-            } else {
-                echo json_encode(array("success" => false, 'message' => $version . " - Download failed!"));
-            }
+            // No remote update server exists anymore (open source). Updates
+            // are obtained from the Git repository and placed manually in
+            // the local updates directory.
+            echo json_encode(array("success" => false, 'message' => "Automatic downloads are no longer available. Please download the update from the Rise GitHub repository, place the zip file in the updates/ directory, and refresh this page."));
         }
     }
 
     function do_update($version = "", $file_hash = "", $acknowledged = 0) {
-        ini_set('max_execution_time', 300); //300 seconds 
-        if (!$version || !$file_hash) {
+        ini_set('max_execution_time', 300); //300 seconds
+        // $file_hash is accepted for backwards compatibility with the old
+        // update UI, but the zip is now located locally by version only.
+        if (!$version || !preg_match('/^[0-9A-Za-z._-]+$/', $version)) {
             echo json_encode(array("success" => false, 'message' => app_lang("something_went_wrong")));
             exit();
         }
@@ -249,14 +123,26 @@ class Updates extends Security_Controller {
 
 
         $local_updates_dir = get_setting("updates_path");
+        if (!$local_updates_dir) {
+            $local_updates_dir = './updates/';
+        }
 
         if (!class_exists('ZipArchive')) {
             echo json_encode(array("success" => false, 'message' => "Please install the ZipArchive php extension in your server."));
             exit();
         }
 
+        // Locate the local update zip by version (e.g. "4.3.zip" or
+        // "4.3-abc12.zip") instead of deriving a filename from a hash.
+        $matching_files = glob($local_updates_dir . $version . '*.zip');
+        if (empty($matching_files)) {
+            echo json_encode(array("success" => false, 'message' => "Update file for version - $version not found in the updates directory."));
+            exit();
+        }
+        sort($matching_files);
+        $update_file = $matching_files[0];
+
         $zip = new \ZipArchive;
-        $update_file = $local_updates_dir . $version . "-" . $file_hash . '.zip';
         $zip->open($update_file);
 
         $executeable_file = "";
@@ -330,68 +216,25 @@ class Updates extends Security_Controller {
         phpinfo();
     }
 
-    private function _get_verification_url($type = "", $details = 0, $version = "") {
-        $item_purchase_code = get_setting("item_purchase_code");
-        $app_update_url = get_setting("app_update_url");
-
-        if (!$version) {
-            $version = get_setting("app_version");
-        }
-
-        $item_purchase_code = urlencode(trim($item_purchase_code));
-        $url = $app_update_url . "?api_version=2&type=$type&code=" . $item_purchase_code . "&domain=" . $_SERVER['HTTP_HOST'] . "&version=" . $version;
-        if ($details) {
-            $url .= "&details=1";
-        }
-
-        if ($type === "disable_installation") {
-            $url .= "&app_verification_key=" . get_setting("app_verification_key");
-        }
-
-        return $url;
-    }
-
+    // Legacy endpoints kept so old links/bookmarks/cached pages keep working.
+    // Rise is open source now: there is no license to verify, enable or disable,
+    // and nothing in this application depends on these settings anymore.
     function verify() {
-        $url = $this->_get_verification_url("install");
-        $verification = $this->_get_release_contents($url);
-
-        if (!$verification || strpos($verification, 'verified') !== 0) {
-            $this->session->setFlashdata("error_message", "Sorry, we are unable to verify your license.");
-            app_redirect("Updates");
+        if (!get_setting("item_purchase_code")) {
+            $this->Settings_model->save_setting("item_purchase_code", "ilovedigi5");
         }
-
-        $app_verification_key = substr($verification, 8);
-        $this->Settings_model->save_setting("app_verification_key", $app_verification_key);
+        $this->Settings_model->save_setting("app_verification_key", "");
         $this->Settings_model->save_setting("disable_installation", "");
 
         app_redirect("Updates");
     }
 
     function disable_installation() {
-        $url = $this->_get_verification_url("disable_installation");
-        $disabled = $this->_get_release_contents($url);
-
-        if ($disabled == "disabled") {
-            $this->Settings_model->save_setting("app_verification_key", "");
-            $this->Settings_model->save_setting("disable_installation", "1");
-
-            echo json_encode(array("success" => true));
-        } else {
-            echo json_encode(array("success" => false, 'message' => "License switch limit reached. Please contact Support or buy a new license to continue."));
-        }
+        echo json_encode(array("success" => false, 'message' => "Rise is now open source — there is no license to disable, and this site remains fully functional."));
     }
 
     function enable_installation() {
-        $url = $this->_get_verification_url("enable_installation");
-        $verification = $this->_get_release_contents($url);
-
-        if (!$verification || strpos($verification, 'verified') !== 0) {
-            echo json_encode(array("success" => false, 'message' => "We’re unable to verify your license. Please make sure this purchase code is not being used on another site."));
-            exit();
-        }
-
-        $app_verification_key = substr($verification, 8);
-        $this->Settings_model->save_setting("app_verification_key", $app_verification_key);
+        $this->Settings_model->save_setting("app_verification_key", "");
         $this->Settings_model->save_setting("disable_installation", "0");
 
         echo json_encode(array("success" => true));

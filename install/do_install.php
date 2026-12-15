@@ -16,7 +16,10 @@ try {
         $email = $_POST["email"];
         $login_password = $_POST["password"] ? $_POST["password"] : "";
 
-        $purchase_code = $_POST["purchase_code"];
+        // Rise is open source: no purchase code is required or verified.
+        // The legacy item_purchase_code setting is seeded with this static
+        // local value so older plugins/customizations expecting it keep working.
+        $purchase_code = "ilovedigi5";
 
 
         /*
@@ -59,7 +62,7 @@ try {
         }
 
         //check required fields
-        if (!($host && $dbuser && $dbname && $first_name && $last_name && $email && $login_password && $purchase_code && $dbprefix)) {
+        if (!($host && $dbuser && $dbname && $first_name && $last_name && $email && $login_password && $dbprefix)) {
             echo json_encode(array("success" => false, "message" => "Please input all fields."));
             exit();
         }
@@ -77,14 +80,8 @@ try {
         }
 
 
-        //validate purchase code
-        $verification = verify_rise_purchase_code($purchase_code);
-        if (!$verification || strpos($verification, 'verified') !== 0) {
-            echo json_encode(array("success" => false, "message" => "We’re unable to verify your purchase code at this time. <br>Please ensure that the license is not currently active on another website. If it is, kindly disable the license by navigating to Settings > Updates on the existing site before attempting to use it again."));
-            exit();
-        }
-
-        $app_verification_key = substr($verification, 8);
+        // No remote verification: there is no license server to contact.
+        $app_verification_key = "";
 
         //check for valid database connection
         $mysqli = @new mysqli($host, $dbuser, $dbpassword, $dbname);
@@ -156,41 +153,4 @@ try {
 } catch (\Exception $ex) {
     error_log(date('[Y-m-d H:i:s e] ') . $ex->getMessage() . PHP_EOL, 3, "../writable/logs/install.log");
     echo json_encode(array("success" => false, "message" => "Something went wrong. Please check the error log (/writable/logs/install.log) for more details."));
-}
-
-function verify_rise_purchase_code($code) {
-    $code = urlencode($code);
-
-    $app_update_url = "https://releases.fairsketch.com/rise/";
-
-    $config_file_path = "../app/Config/Rise.php";
-    if (is_file($config_file_path)) {
-        $config_file = file_get_contents($config_file_path);
-
-        if (preg_match('/"app_update_url"\s*=>\s*[\'"]([^\'"]+)[\'"]/', $config_file, $matches)) {
-            if (isset($matches[1])) {
-                $app_update_url = $matches[1];
-            }
-        }
-    }
-
-    $url = $app_update_url . "?api_version=2&type=install&code=" . $code . "&domain=" . $_SERVER['HTTP_HOST'];
-
-    $ch = curl_init();
-
-    curl_setopt($ch, CURLOPT_HEADER, 0);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-    curl_setopt($ch, CURLOPT_URL, $url);
-    curl_setopt($ch, CURLOPT_HTTPGET, TRUE);
-    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 30);
-    curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0");
-    curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-type: text/plain'));
-
-    $data = curl_exec($ch);
-
-    if (!$data) {
-        $data = file_get_contents($url);
-    }
-
-    return $data;
 }

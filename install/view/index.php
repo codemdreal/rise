@@ -222,19 +222,6 @@ $extensions = array(
                                 </div>
                             </div>
 
-                            <div class="section">
-                                <h4>3. Purchase code</h4>
-                                <p class="section-note">Please enter your item purchase code.</p>
-                                <div class="form-group">
-                                    <div class="row">
-                                        <label for="purchase_code" class="col-md-3">Item purchase code</label>
-                                        <div class="col-md-9">
-                                            <input type="text" value=""  id="purchase_code"  name="purchase_code" class="form-control"  placeholder="Find in codecanyon item download section" />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
                             <div class="card-footer">
                                 <div id="alert-container"></div>
                                 <button type="submit" class="btn btn-primary form-next">
