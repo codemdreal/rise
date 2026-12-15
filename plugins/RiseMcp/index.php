@@ -2,8 +2,8 @@
 /*
 Plugin Name: Rise MCP
 Plugin URL: https://intern.digi5.net/mcp_settings
-Description: Model Context Protocol (MCP) server for Rise CRM. Admin-only bearer tokens, read/read-write scopes, optional admin allowlist and audit log. Endpoint: POST /mcp
-Version: 1.0.0
+Description: Model Context Protocol (MCP) server for Rise CRM. Connect AI clients by pasting the /mcp URL and approving (OAuth 2.1), or with admin-only bearer tokens. Read/read-write scopes, optional admin allowlist and audit log.
+Version: 1.1.0
 Requires at least: 3.0
 Author: DIGI5 LTD
 Author URL: https://digi5.net
@@ -38,5 +38,14 @@ app_hooks()->add_filter('app_filter_admin_settings_menu', function ($settings_me
 app_hooks()->add_filter('app_filter_app_csrf_exclude_uris', function ($uris) {
     $uris[] = "mcp";
     $uris[] = "mcp/index";
+    // OAuth endpoints called by external AI clients (no browser session).
+    // oauth/authorize POST deliberately keeps CSRF: it is the consent form.
+    $uris[] = "oauth/register";
+    $uris[] = "oauth/token";
+    $uris[] = "oauth/revoke";
+    $uris[] = ".well-known/oauth-protected-resource";
+    $uris[] = ".well-known/oauth-protected-resource/mcp";
+    $uris[] = ".well-known/oauth-authorization-server";
+    $uris[] = ".well-known/oauth-authorization-server/mcp";
     return $uris;
 });
