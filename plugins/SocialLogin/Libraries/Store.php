@@ -16,7 +16,7 @@ class Store {
     const KEYS = array(
         'google_enabled', 'google_client_id', 'google_client_secret',
         'facebook_enabled', 'facebook_client_id', 'facebook_client_secret',
-        'allow_new_users', 'new_user_type', 'allowed_domains',
+        'allow_new_users', 'new_user_type', 'allowed_domains', 'require_connect',
     );
 
     public function __construct($db = null) {
@@ -96,7 +96,7 @@ class Store {
         $defaults = array(
             'google_enabled' => '0', 'google_client_id' => '', 'google_client_secret' => '',
             'facebook_enabled' => '0', 'facebook_client_id' => '', 'facebook_client_secret' => '',
-            'allow_new_users' => '0', 'new_user_type' => 'client', 'allowed_domains' => '',
+            'allow_new_users' => '0', 'new_user_type' => 'client', 'allowed_domains' => '', 'require_connect' => '1',
         );
         foreach ($defaults as $k => $v) {
             $defaults[$k] = $this->get($k, $v);
@@ -118,16 +118,49 @@ class Store {
         return $c['enabled'] && $c['client_id'] !== '' && $c['client_secret'] !== '';
     }
 
+    public function readyProviders() {
+        return array_values(array_filter(array('google', 'facebook'), function ($p) {
+            return $this->providerReady($p);
+        }));
+    }
+
+    public function requireConnect() {
+        return $this->get('require_connect', '1') === '1';
+    }
+
+    public function linksForUser($userId) {
+        $this->ensureInstalled();
+        return $this->db->table($this->linksTable())
+            ->where('user_id', (int) $userId)->get()->getResult();
+    }
+
+    public function linkedProviders($userId) {
+        return array_values(array_unique(array_map(function ($r) { return $r->provider; }, $this->linksForUser($userId))));
+    }
+
+    public function findLink($provider, $providerUserId) {
+        $this->ensureInstalled();
+        if ((string) $providerUserId === '') {
+            return null;
+        }
+        return $this->db->table($this->linksTable())
+            ->where('provider', $provider)
+            ->where('provider_user_id', (string) $providerUserId)
+            ->get()->getRow();
+    }
+
     public function recordLink($userId, $provider, $providerUserId, $email) {
         $this->ensureInstalled();
         if ((string) $providerUserId === '') {
             return;
         }
-        $exists = $this->db->table($this->linksTable())
-            ->where('provider', $provider)
-            ->where('provider_user_id', (string) $providerUserId)
-            ->countAllResults() > 0;
-        if (!$exists) {
+        $existing = $this->findLink($provider, $providerUserId);
+        if ($existing && (int) $existing->user_id === (int) $userId) {
+            $this->db->table($this->linksTable())->where('id', $existing->id)
+                ->update(array('email' => (string) $email));
+            return;
+        }
+        if (!$existing) {
             $this->db->table($this->linksTable())->insert(array(
                 'user_id' => (int) $userId,
                 'provider' => $provider,
