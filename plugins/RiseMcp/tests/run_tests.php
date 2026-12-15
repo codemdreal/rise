@@ -8,9 +8,11 @@
 
 require __DIR__ . '/../Libraries/Server.php';
 require __DIR__ . '/../Libraries/Store.php';
+require __DIR__ . '/../Libraries/OAuth.php';
 
 use RiseMcp\Libraries\Server;
 use RiseMcp\Libraries\Store;
+use RiseMcp\Libraries\OAuth;
 
 $failures = 0;
 function check($label, $condition) {
@@ -109,6 +111,125 @@ check('audit recorded calls', count($audit) >= 3);
 // --- audit redaction ---
 $summary = Store::summarize(array('title' => 'Hi', 'password' => 'hunter2', 'nested' => array('api_key' => 'abc')));
 check('audit redacts secrets', strpos($summary, 'hunter2') === false && strpos($summary, '[redacted]') !== false);
+
+
+// --- OAuth discovery ---
+$base = 'https://intern.example.com';
+$prm = OAuth::protectedResourceMetadata($base);
+check('protected-resource resource', $prm['resource'] === $base . '/mcp');
+check('protected-resource authorization_servers', $prm['authorization_servers'] === array($base));
+check('protected-resource scopes', $prm['scopes_supported'] === array('read', 'read_write'));
+$asm = OAuth::authorizationServerMetadata($base);
+check('auth-server issuer/endpoints', $asm['issuer'] === $base
+    && $asm['authorization_endpoint'] === $base . '/oauth/authorize'
+    && $asm['token_endpoint'] === $base . '/oauth/token'
+    && $asm['registration_endpoint'] === $base . '/oauth/register'
+    && $asm['revocation_endpoint'] === $base . '/oauth/revoke');
+check('auth-server grants/PKCE', $asm['grant_types_supported'] === array('authorization_code', 'refresh_token')
+    && $asm['code_challenge_methods_supported'] === array('S256')
+    && $asm['response_types_supported'] === array('code'));
+check('www-authenticate header', OAuth::wwwAuthenticate($base)
+    === 'Bearer resource_metadata="' . $base . '/.well-known/oauth-protected-resource"');
+
+// --- 401 carries WWW-Authenticate ---
+$audit3 = array();
+$sAuth = new Server(
+    function ($b) { return array('error' => 'Invalid token'); },
+    function () { return array(); },
+    function () { return null; },
+    function () use (&$audit3) {},
+    OAuth::wwwAuthenticate($base)
+);
+$r = $sAuth->handle($rpc('ping'), null);
+check('401 has WWW-Authenticate resource_metadata', $r['status'] === 401
+    && isset($r['headers']['WWW-Authenticate'])
+    && strpos($r['headers']['WWW-Authenticate'], '/.well-known/oauth-protected-resource') !== false);
+
+// --- dynamic client registration validation ---
+$reg = OAuth::validateRegistration(array(
+    'client_name' => 'ChatGPT',
+    'redirect_uris' => array('https://chatgpt.com/connector/oauth/abc'),
+    'grant_types' => array('authorization_code', 'refresh_token'),
+    'response_types' => array('code'),
+    'token_endpoint_auth_method' => 'none',
+));
+check('DCR valid public client', isset($reg['client']) && $reg['client']['client_name'] === 'ChatGPT');
+check('DCR loopback http allowed', isset(OAuth::validateRegistration(array(
+    'redirect_uris' => array('http://localhost:6274/oauth/callback')))['client']));
+check('DCR non-loopback http rejected', isset(OAuth::validateRegistration(array(
+    'redirect_uris' => array('http://evil.example.com/cb')))['error']));
+check('DCR fragment rejected', isset(OAuth::validateRegistration(array(
+    'redirect_uris' => array('https://example.com/cb#frag')))['error']));
+check('DCR missing redirect_uris rejected', isset(OAuth::validateRegistration(array())['error']));
+check('DCR bad grant rejected', isset(OAuth::validateRegistration(array(
+    'redirect_uris' => array('https://example.com/cb'),
+    'grant_types' => array('password')))['error']));
+check('DCR defaults to public client (none)', OAuth::validateRegistration(array(
+    'redirect_uris' => array('https://example.com/cb')))['client']['token_endpoint_auth_method'] === 'none');
+
+// --- authorize validation ---
+$client = (object) array('client_id' => 'rise_client_x',
+    'redirect_uris' => json_encode(array('https://chatgpt.com/connector/oauth/abc')));
+$verifier = str_repeat('a', 43);
+$challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+$goodParams = array('client_id' => 'rise_client_x',
+    'redirect_uri' => 'https://chatgpt.com/connector/oauth/abc',
+    'response_type' => 'code', 'code_challenge' => $challenge,
+    'code_challenge_method' => 'S256', 'scope' => 'read_write', 'state' => 'xyz');
+$v = OAuth::validateAuthorizeParams($goodParams, $client);
+check('authorize valid params', isset($v['params']) && $v['params']['scope'] === 'read_write'
+    && $v['params']['state'] === 'xyz');
+$v = OAuth::validateAuthorizeParams($goodParams, null);
+check('authorize unknown client not redirectable', $v['error'] === 'invalid_client' && $v['redirectable'] === false);
+$bad = $goodParams; $bad['redirect_uri'] = 'https://evil.example.com/cb';
+$v = OAuth::validateAuthorizeParams($bad, $client);
+check('authorize redirect_uri mismatch not redirectable', isset($v['error']) && $v['redirectable'] === false);
+$bad = $goodParams; unset($bad['code_challenge'], $bad['code_challenge_method']);
+$v = OAuth::validateAuthorizeParams($bad, $client);
+check('authorize PKCE required', isset($v['error']) && $v['redirectable'] === true);
+$bad = $goodParams; $bad['code_challenge_method'] = 'plain';
+check('authorize plain PKCE rejected', isset(OAuth::validateAuthorizeParams($bad, $client)['error']));
+$bad = $goodParams; $bad['response_type'] = 'token';
+check('authorize response_type=code only', isset(OAuth::validateAuthorizeParams($bad, $client)['error']));
+$bad = $goodParams; $bad['scope'] = 'admin:all';
+$v = OAuth::validateAuthorizeParams($bad, $client);
+check('authorize invalid scope', $v['error'] === 'invalid_scope');
+check('redirectWith appends code+state', OAuth::redirectWith('https://x.example/cb', array('code' => 'c1', 'state' => 's'))
+    === 'https://x.example/cb?code=c1&state=s');
+
+// --- scope parsing / consent choice ---
+check('scope default read_write', OAuth::parseScope(null)['scope'] === 'read_write');
+check('scope read only', OAuth::parseScope('read')['requested_write'] === false);
+check('scope aliases + offline_access', OAuth::parseScope('mcp:read mcp:write offline_access')['scope'] === 'read_write');
+check('scope unknown invalid', OAuth::parseScope('openid')['valid'] === false);
+check('consent cannot exceed request', OAuth::scopeWithinRequest('read_write', false) === false
+    && OAuth::scopeWithinRequest('read', false) === true
+    && OAuth::scopeWithinRequest('read_write', true) === true);
+
+// --- PKCE ---
+check('PKCE S256 verify ok', OAuth::pkceVerify($verifier, $challenge));
+check('PKCE wrong verifier rejected', !OAuth::pkceVerify(str_repeat('b', 43), $challenge));
+check('PKCE short verifier rejected', !OAuth::pkceVerify('short', $challenge));
+
+// --- code/token expiry + hashing (single-use/rotation enforced in Store) ---
+check('expiry past', OAuth::isExpired(date('Y-m-d H:i:s', time() - 60)));
+check('expiry future', !OAuth::isExpired(date('Y-m-d H:i:s', time() + 600)));
+check('secret hashing stable', OAuth::hashSecret('rise_code_x') === hash('sha256', 'rise_code_x'));
+check('generated secrets prefixed', strpos(OAuth::newAuthCode(), 'rise_code_') === 0
+    && strpos(OAuth::newRefreshToken(), 'rise_refresh_') === 0
+    && strpos(OAuth::newClientId(), 'rise_client_') === 0);
+
+// --- eligibility (non-admin denial) ---
+$mkUser = function ($overrides) {
+    return (object) array_merge(array('id' => 5, 'deleted' => 0, 'user_type' => 'staff',
+        'is_admin' => 1, 'status' => 'active', 'disable_login' => 0), $overrides);
+};
+check('admin eligible', OAuth::eligibilityError($mkUser(array()), array()) === null);
+check('non-admin staff denied', OAuth::eligibilityError($mkUser(array('is_admin' => 0)), array()) !== null);
+check('client denied', OAuth::eligibilityError($mkUser(array('user_type' => 'client', 'is_admin' => 0)), array()) !== null);
+check('inactive admin denied', OAuth::eligibilityError($mkUser(array('status' => 'inactive')), array()) !== null);
+check('allowlist excludes admin', OAuth::eligibilityError($mkUser(array()), array(9)) !== null);
+check('allowlist includes admin', OAuth::eligibilityError($mkUser(array()), array(5, 9)) === null);
 
 echo $failures === 0 ? "\nALL TESTS PASSED\n" : "\n$failures TEST(S) FAILED\n";
 exit($failures === 0 ? 0 : 1);
