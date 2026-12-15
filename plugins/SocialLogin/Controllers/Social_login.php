@@ -36,6 +36,33 @@ class Social_login extends App_Controller {
         return $this->start('facebook');
     }
 
+    /** Second step after signup/signin: connect Google/Facebook. */
+    public function connect() {
+        $userId = $this->Users_model->login_user_id();
+        if (!$userId) {
+            app_redirect('signin?redirect=' . get_uri('social_login/connect'));
+        }
+        $user = $this->Users_model->get_one($userId);
+        $ready = $this->store->readyProviders();
+        $links = array();
+        foreach ($this->store->linksForUser($userId) as $l) {
+            $links[$l->provider] = $l;
+        }
+        $canContinue = !$ready || (bool) array_intersect($ready, array_keys($links));
+        return view('SocialLogin\Views\connect', array(
+            'user' => $user,
+            'ready' => $ready,
+            'links' => $links,
+            'can_continue' => $canContinue,
+            'require' => $this->store->requireConnect(),
+            'error' => session()->getFlashdata('social_login_connect_error'),
+            'message' => session()->getFlashdata('social_login_connect_message'),
+        ));
+    }
+
+    public function connect_google() { return $this->start('google', true); }
+    public function connect_facebook() { return $this->start('facebook', true); }
+
     public function google_callback() {
         return $this->callback('google');
     }
@@ -48,9 +75,13 @@ class Social_login extends App_Controller {
         return rtrim(base_url(), '/') . '/social_login/' . $provider . '/callback';
     }
 
-    private function start($provider) {
-        if ($this->Users_model->login_user_id()) {
+    private function start($provider, $connectMode = false) {
+        $loggedIn = $this->Users_model->login_user_id();
+        if ($loggedIn && !$connectMode) {
             app_redirect('dashboard/view');
+        }
+        if (!$loggedIn && $connectMode) {
+            app_redirect('signin?redirect=' . get_uri('social_login/connect'));
         }
         $config = $this->store->providerConfig($provider);
         if (!$this->store->providerReady($provider)) {
@@ -59,6 +90,7 @@ class Social_login extends App_Controller {
         $state = SocialAuth::newState();
         $session = \Config\Services::session();
         $session->set('social_login_state_' . $provider, $state);
+        $session->set('social_login_mode_' . $provider, $connectMode ? 'connect' : 'login');
         $redirect = $this->request->getGet('redirect');
         if (SocialAuth::isSafeRedirect($redirect, base_url())) {
             $session->set('social_login_redirect', $redirect);
@@ -76,12 +108,14 @@ class Social_login extends App_Controller {
         $session->remove('social_login_state_' . $provider); // single-use
         $redirect = $session->get('social_login_redirect');
         $session->remove('social_login_redirect');
+        $connectMode = $session->get('social_login_mode_' . $provider) === 'connect';
+        $session->remove('social_login_mode_' . $provider);
 
         if ($this->request->getGet('error')) {
-            return $this->fail('Social login was cancelled.');
+            return $connectMode ? $this->connectFail('Connection was cancelled.') : $this->fail('Social login was cancelled.');
         }
         if (!SocialAuth::stateMatches($expectedState, $this->request->getGet('state'))) {
-            return $this->fail('Social login session expired. Please try again.');
+            return $connectMode ? $this->connectFail('Session expired. Please try again.') : $this->fail('Social login session expired. Please try again.');
         }
         $code = (string) $this->request->getGet('code');
         if ($code === '' || !$this->store->providerReady($provider)) {
@@ -102,12 +136,30 @@ class Social_login extends App_Controller {
             return $this->fail('This email domain is not allowed to sign in here.');
         }
 
+        if ($connectMode) {
+            return $this->linkAccount($provider, $profile, $email);
+        }
+
+        // Linked provider account wins over email matching.
+        $link = $this->store->findLink($provider, $profile['id']);
         $users = $this->findUsersByEmail($email);
-        if (count($users) > 1) {
+        $resolved = SocialAuth::resolveLoginUser(
+            $link ? $link->user_id : null,
+            array_map(function ($u) { return $u->id; }, $users)
+        );
+        if ($resolved === 0) {
             return $this->fail('More than one account uses this email. Sign in with your password, or ask your administrator.');
         }
-        if (count($users) === 1) {
-            $user = $users[0];
+        if ($resolved) {
+            $user = null;
+            foreach ($users as $u) { if ((int) $u->id === $resolved) { $user = $u; } }
+            if (!$user) {
+                $found = $this->findUserById($resolved);
+                $user = $found ? $found[0] : null;
+            }
+            if (!$user) {
+                return $this->fail('This account cannot sign in. Ask your administrator.');
+            }
             if (!$this->clientCanLogin($user)) {
                 return $this->fail('This account cannot sign in. Ask your administrator.');
             }
@@ -125,6 +177,44 @@ class Social_login extends App_Controller {
         }
         $this->store->recordLink($userId, $provider, $profile['id'], $email);
         return $this->loginAs($userId, $redirect);
+    }
+
+    /** Connect flow: provider email MUST match the signed-in account email. */
+    private function linkAccount($provider, $profile, $email) {
+        $userId = $this->Users_model->login_user_id();
+        if (!$userId) {
+            app_redirect('signin?redirect=' . get_uri('social_login/connect'));
+        }
+        $user = $this->Users_model->get_one($userId);
+        $accountEmail = SocialAuth::normalizeEmail($user->email);
+        if (!SocialAuth::emailsMatch($email, $accountEmail)) {
+            return $this->connectFail(
+                'Email mismatch: you connected ' . $email . ', but your account email is '
+                . $accountEmail . '. Connect the ' . ucfirst($provider)
+                . ' account that uses ' . $accountEmail . '.'
+            );
+        }
+        $existing = $this->store->findLink($provider, $profile['id']);
+        if ($existing && (int) $existing->user_id !== (int) $userId) {
+            return $this->connectFail('This ' . ucfirst($provider) . ' account is already connected to another user.');
+        }
+        $this->store->recordLink($userId, $provider, $profile['id'], $email);
+        session()->setFlashdata('social_login_connect_message', ucfirst($provider) . ' connected: ' . $email);
+        return redirect()->to(get_uri('social_login/connect'));
+    }
+
+    private function connectFail($message) {
+        session()->setFlashdata('social_login_connect_error', $message);
+        return redirect()->to(get_uri('social_login/connect'));
+    }
+
+    private function findUserById($id) {
+        $db = db_connect('default');
+        return $db->table($db->getPrefix() . 'users')
+            ->select('id, user_type, client_id')
+            ->where('id', (int) $id)
+            ->where('status', 'active')->where('deleted', 0)->where('disable_login', 0)
+            ->get()->getResult();
     }
 
     private function findUsersByEmail($email) {
