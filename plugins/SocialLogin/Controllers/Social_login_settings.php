@@ -27,7 +27,7 @@ class Social_login_settings extends Security_Controller {
 
     public function index() {
         $s = $this->store->all();
-        return view('SocialLogin\Views\settings', array(
+        return $this->template->rander('SocialLogin\Views\settings', array(
             'settings' => $s,
             'google_secret_masked' => SocialAuth::maskSecret($s['google_client_secret']),
             'facebook_secret_masked' => SocialAuth::maskSecret($s['facebook_client_secret']),
