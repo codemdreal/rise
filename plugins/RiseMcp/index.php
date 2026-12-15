@@ -9,6 +9,15 @@ Author: DIGI5 LTD
 Author URL: https://digi5.net
 */
 
+// The plugin namespace is only autoloaded once the plugin is ACTIVATED
+// (app/Config/Autoload.php), so during install/activate/uninstall the
+// Store class is not autoloadable yet and the hooks would fatal — which
+// leaves the Plugins page spinner running forever. Load explicitly.
+if (!class_exists('RiseMcp\\Libraries\\Store', false)) {
+    require_once __DIR__ . '/Libraries/OAuth.php';
+    require_once __DIR__ . '/Libraries/Store.php';
+}
+
 register_installation_hook("RiseMcp", function () {
     (new \RiseMcp\Libraries\Store())->install();
 });
