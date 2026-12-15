@@ -74,6 +74,12 @@ class CrmTools {
         $tools[] = $this->tool('global_search', 'Search projects, tasks, clients, leads and invoices by text.', array(
             'query' => array('type' => 'string'), 'limit' => array('type' => 'integer'),
         ), false, array('query'));
+        $tools[] = $this->tool('error_logs_list', 'List RISE error log files in writable/logs (name, size, modified). Use before error_log_read to debug problems.', array(), false);
+        $tools[] = $this->tool('error_log_read', 'Read the tail of a RISE error log (secrets redacted, max 500 lines). Omit file for the most recent log; optional search filters lines.', array(
+            'file' => array('type' => 'string', 'description' => 'Log file basename from error_logs_list, e.g. log-2026-12-15.log'),
+            'lines' => array('type' => 'integer', 'description' => 'Lines to return (default 200, max 500)'),
+            'search' => array('type' => 'string', 'description' => 'Only lines containing this text'),
+        ), false);
         $tools[] = $this->tool('team_members_list', 'List staff team members (id, name, email, job title, is_admin).', array(
             'limit' => array('type' => 'integer'), 'offset' => array('type' => 'integer'),
         ), false);
@@ -132,6 +138,16 @@ class CrmTools {
         }
         if ($name === 'global_search') {
             return $this->globalSearch($args);
+        }
+        if ($name === 'error_logs_list') {
+            return (new ErrorLogs())->listFiles();
+        }
+        if ($name === 'error_log_read') {
+            return (new ErrorLogs())->read(
+                isset($args['file']) ? $args['file'] : null,
+                isset($args['lines']) ? $args['lines'] : 200,
+                isset($args['search']) ? $args['search'] : null
+            );
         }
         if ($name === 'team_members_list') {
             return $this->teamMembers($args);
