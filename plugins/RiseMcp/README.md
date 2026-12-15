@@ -98,6 +98,8 @@ Generic MCP client JSON:
 ## Tools
 
 Read: `dashboard_stats`, `global_search`, `team_members_list`,
+`error_logs_list`, `error_log_read` (tail of `writable/logs`, max 500
+lines, secrets redacted — for debugging through MCP),
 `projects_list`, `project_get`, `tasks_list`, `task_get`,
 `clients_list`, `client_get`, `leads_list`, `lead_get`,
 `invoices_list`, `invoice_get` (includes line items),
