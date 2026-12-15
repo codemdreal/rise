@@ -113,6 +113,36 @@ class SocialAuth {
         return $host !== '' && $allowed && strtolower($allowed) === strtolower($host);
     }
 
+    /** Case-insensitive exact email match (connect flow requirement). */
+    public static function emailsMatch($a, $b) {
+        $a = self::normalizeEmail($a);
+        $b = self::normalizeEmail($b);
+        return $a !== null && $b !== null && hash_equals($a, $b);
+    }
+
+    /**
+     * Login resolution precedence: a linked provider account wins over
+     * email matching. Returns user id, 0 = refuse (ambiguous), null = none.
+     */
+    public static function resolveLoginUser($linkedUserId, $emailUserIds) {
+        if ($linkedUserId) {
+            return (int) $linkedUserId;
+        }
+        $ids = array_values(array_unique(array_map('intval', (array) $emailUserIds)));
+        if (count($ids) === 1) {
+            return $ids[0];
+        }
+        return count($ids) > 1 ? 0 : null;
+    }
+
+    /** Gate logic: required + a ready provider + no link to a ready provider. */
+    public static function needsConnect($require, $readyProviders, $linkedProviders) {
+        if (!$require || !$readyProviders) {
+            return false;
+        }
+        return !array_intersect((array) $readyProviders, (array) $linkedProviders);
+    }
+
     /** Split a provider display name into first/last like Signup does. */
     public static function splitName($fullName, $email) {
         $fullName = trim((string) $fullName);
