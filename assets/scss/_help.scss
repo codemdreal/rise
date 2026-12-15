@@ -1,0 +1,552 @@
+// Help (internal wiki) and Knowledge base pages: panel (help_and_knowledge_base/index.php),
+// category page and article page (help_and_knowledge_base/articles/view_page.php). Tokens only, so the color themes follow.
+
+.help-page-container {
+    padding-top: 30px;
+    padding-bottom: 30px;
+
+    // search box (also on the left panel)
+    .search-box .help-search-box {
+        height: 44px;
+        padding: 10px 15px 10px 40px;
+        border: 1px solid var(--app-border-color);
+        border-radius: 10px !important;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+
+        &:focus {
+            border-color: var(--app-link-color);
+            box-shadow: 0 0 0 3px var(--accent-blue-soft);
+        }
+    }
+
+    .search-box .spinning-btn.spinning:before {
+        top: -32px;
+    }
+}
+
+// Panel: title + search
+
+.help-hero {
+    position: relative;
+    padding: 30px 0 40px;
+}
+
+.help-hero-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.help-search-box-container {
+    max-width: 640px;
+    margin: 0 auto;
+    text-align: center;
+
+    h2 {
+        margin: 0 0 24px;
+        font-size: 28px;
+        font-weight: var(--app-font-weight-semibold);
+        color: var(--app-heading-color);
+    }
+
+    .search-box .help-search-box {
+        height: 52px;
+        padding-left: 44px;
+        background-position: 17px 50%;
+        font-size: 15px;
+    }
+
+    .search-box .spinning-btn.spinning:before {
+        top: -36px;
+    }
+}
+
+// Panel: category cards
+
+.help-category-grid {
+    display: grid;
+    // max 3 columns (min 300px each, so 2 / 1 on smaller screens)
+    grid-template-columns: repeat(auto-fill, minmax(max(300px, calc((100% - 40px) / 3)), 1fr));
+    gap: 20px;
+}
+
+.help-category-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 20px;
+    border-radius: var(--widget-radius);
+    transition: box-shadow 0.2s ease;
+
+    &:hover {
+        @include card-hover;
+
+        .help-category-title {
+            color: var(--app-link-color);
+        }
+    }
+
+    .help-category-title {
+        font-size: 16px;
+    }
+}
+
+.help-category-icon.widget-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    float: none;
+    width: 40px;
+    height: 40px;
+    margin: 0 14px 0 0;
+    border-radius: 10px;
+
+    svg {
+        margin: 0;
+    }
+}
+
+.help-category-heading {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.help-category-title {
+    font-weight: var(--app-font-weight-semibold);
+    color: var(--app-heading-color);
+    word-break: break-word;
+    transition: color 0.2s ease;
+
+    &:hover {
+        color: var(--app-link-color);
+    }
+}
+
+.help-category-count {
+    margin-top: 2px;
+    font-size: var(--app-font-size-sm);
+    color: var(--app-muted-color);
+    text-transform: lowercase;
+}
+
+.help-category-description {
+    color: var(--app-muted-color);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+
+    p:last-child {
+        margin-bottom: 0;
+    }
+
+    img {
+        max-width: 100%;
+        height: auto;
+    }
+}
+
+// Category / article page
+
+#help-left-panel {
+    @media (max-width: 767px) {
+        margin-bottom: 20px;
+    }
+
+    @media (min-width: 768px) {
+        min-height: 350px;
+        position: sticky;
+        top: 30px; //same as the page top padding, the page scrolls inside .page-container
+        align-self: flex-start;
+    }
+}
+
+// accordion titles of the left menu (shown when sub categories exist)
+#help-left-menu-accordion .settings-anchor {
+    font-size: 15px;
+}
+
+#help-page-content {
+    padding: 0;
+    overflow: hidden;
+}
+
+.help-category-banner img {
+    display: block;
+    width: 100%;
+}
+
+.help-content-body {
+    padding: 24px 32px 32px;
+
+    @media (max-width: 767px) {
+        padding: 20px;
+    }
+}
+
+.help-content-header {
+    margin-bottom: 20px;
+
+    > .d-flex {
+        flex-wrap: wrap;
+        row-gap: 8px;
+    }
+
+    .help-content-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: auto;
+        padding-left: 10px;
+        flex-shrink: 0;
+    }
+}
+
+.help-breadcrumb {
+    flex: 1 1 200px;
+    min-width: 0;
+
+    .breadcrumb {
+        margin: 0;
+        font-size: var(--app-font-size-sm);
+    }
+
+    .breadcrumb-item,
+    .breadcrumb-item a {
+        color: var(--app-muted-color);
+    }
+
+    .breadcrumb-item a:hover {
+        color: var(--app-link-color);
+    }
+
+    svg {
+        margin-top: -2px;
+    }
+}
+
+.help-content-title {
+    display: flex;
+    align-items: center;
+    margin: 18px 0 0;
+    font-size: 22px;
+    line-height: 1.3;
+    font-weight: var(--app-font-weight-semibold);
+    color: var(--app-heading-color);
+    word-break: break-word;
+}
+
+.help-content-description {
+    margin-bottom: 24px;
+    color: var(--app-muted-color);
+
+    img {
+        max-width: 100%;
+        height: auto;
+    }
+}
+
+// sub categories of a category
+.help-sub-category-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.help-sub-category-card {
+    display: flex;
+    align-items: center;
+    padding: 14px;
+    border: 1px solid var(--app-border-color);
+    border-radius: 10px;
+    transition: background-color 0.2s ease;
+
+    &:hover {
+        background-color: var(--app-subtle-bg);
+
+        .help-category-title {
+            color: var(--app-link-color);
+        }
+    }
+}
+
+// article lists (category articles, related articles)
+.help-article-section + .help-article-section {
+    margin-top: 28px;
+}
+
+.help-section-title {
+    margin: 0 0 12px;
+    font-size: var(--app-font-size);
+    font-weight: var(--app-font-weight-semibold);
+    color: var(--app-heading-color);
+}
+
+.help-article-list {
+    border: 1px solid var(--app-border-color);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.help-article-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 16px;
+    color: var(--app-text-color);
+    transition: background-color 0.15s ease;
+
+    & + & {
+        border-top: 1px solid var(--app-border-color);
+    }
+
+    svg {
+        margin: 0;
+        flex-shrink: 0;
+    }
+
+    .help-article-icon {
+        color: var(--app-muted-color);
+    }
+
+    .help-article-title {
+        flex-grow: 1;
+        min-width: 0;
+        word-break: break-word;
+    }
+
+    .help-article-arrow {
+        color: var(--app-muted-color);
+        opacity: 0;
+        transform: translateX(-4px);
+        transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    &:hover {
+        background-color: var(--app-subtle-bg);
+        color: var(--app-link-color);
+
+        .help-article-icon,
+        .help-article-arrow {
+            color: var(--app-link-color);
+        }
+
+        .help-article-arrow {
+            opacity: 1;
+            transform: none;
+        }
+    }
+}
+
+.help-empty-state {
+    padding: 50px 15px;
+    text-align: center;
+    color: var(--app-muted-color);
+
+    svg {
+        margin-bottom: 10px;
+        opacity: 0.6;
+    }
+}
+
+// article content
+.help-article-body {
+    font-size: var(--app-font-size);
+    line-height: 1.65;
+    color: var(--app-text-color);
+    word-wrap: break-word;
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5 {
+        margin: 1.4em 0 0.6em;
+        line-height: 1.35;
+        color: var(--app-heading-color);
+        font-weight: var(--app-font-weight-semibold);
+    }
+
+    //fixed scale below the 22px article title (bootstrap h1-h3 grow with the viewport)
+    h1 {
+        font-size: 19px;
+    }
+
+    h2 {
+        font-size: 17px;
+    }
+
+    h3 {
+        font-size: 16px;
+    }
+
+    h4 {
+        font-size: 15px;
+    }
+
+    h5 {
+        font-size: 14px;
+    }
+
+    > :first-child {
+        margin-top: 0;
+    }
+
+    p,
+    ul,
+    ol {
+        margin-bottom: 1em;
+    }
+
+    img {
+        max-width: 100%;
+        height: auto;
+        border-radius: 6px;
+    }
+
+    pre {
+        padding: 12px 14px;
+        border-radius: 8px;
+        background-color: var(--app-subtle-bg);
+        white-space: pre-wrap; //base pre is "normal" – keep code indentation
+
+        //nested pre/code (editor saves <pre><pre>line</pre></pre>) – keep one box (same reset as style.scss, this rule is more specific)
+        pre,
+        code {
+            padding: 0;
+            margin: 0;
+            border-radius: 0;
+            background-color: transparent;
+        }
+    }
+
+    blockquote {
+        margin: 0 0 1em;
+        padding: 4px 16px;
+        border-left: 3px solid var(--app-border-color);
+        color: var(--app-muted-color);
+    }
+}
+
+.help-article-files {
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--app-border-color);
+
+    > .btn {
+        margin-top: 10px;
+    }
+}
+
+// was this article helpful?
+.help-article-feedback {
+    margin: 32px 0 0;
+    padding: 18px 20px;
+    border-radius: 10px;
+    background-color: var(--app-subtle-bg);
+
+    .feedback-section {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .help-feedback-question {
+        font-weight: var(--app-font-weight-medium);
+        color: var(--app-heading-color);
+    }
+
+    .help-feedback-buttons .btn + .btn {
+        margin-left: 8px;
+    }
+
+    & + .help-article-section {
+        margin-top: 28px;
+    }
+}
+
+#help-page-view-content-area + .help-article-section {
+    margin-top: 32px;
+}
+
+/* import articles modal: drop area + list of the selected html files */
+.help-import-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 140px;
+    padding: 20px;
+    border: 1px dashed var(--app-border-color);
+    border-radius: 10px;
+    background: var(--app-subtle-bg);
+    color: var(--app-muted-color);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+
+    svg {
+        width: 28px;
+        height: 28px;
+        margin: 0;
+    }
+
+    &:hover,
+    &.is-dragover {
+        border-color: var(--app-link-color);
+        color: var(--app-text-color);
+    }
+
+    &.is-dragover {
+        border-style: solid;
+        box-shadow: 0 0 0 3px var(--accent-blue-soft);
+    }
+}
+
+.help-import-file-list {
+    max-height: 260px;
+    overflow-y: auto;
+    margin-top: 10px;
+
+    .help-import-file {
+        display: flex;
+        align-items: center;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--app-border-color);
+
+        &:last-child {
+            border-bottom: 0;
+        }
+    }
+
+    .help-import-file-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .help-import-file-title,
+    .help-import-file-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .help-import-file-title {
+        font-weight: var(--app-font-weight-semibold);
+        color: var(--app-heading-color);
+    }
+
+    .help-import-file-name {
+        font-size: var(--app-font-size-sm);
+        color: var(--app-muted-color);
+    }
+}

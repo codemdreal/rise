@@ -1,0 +1,186 @@
+.sidebar {
+    width: 250px;
+    z-index: 1005;
+    bottom: 0;
+    margin-top: 0;
+    position: fixed;
+    top: 0;
+    font-size: var(--app-sidebar-font-size);
+    font-weight: $font-weight-normal;
+    background: $white;
+    border-right: 1px solid $light-default-border;
+}
+
+.sidebar-brand {
+    padding: 12px 20px;
+    width: 250px;
+    height: 67px;
+    position: fixed;
+    text-align: center;
+    z-index: 999;
+    border-bottom: 1px solid $light-default-border;
+    background-color: $white;
+}
+
+.brand-logo-mini {
+    display: none;
+
+    img {
+        max-width: 32px;
+    }
+}
+
+.sidebar-scroll {
+    margin-top: 65px;
+    background: $sidebar-bg;
+}
+
+.sidebar-menu {
+    padding: 10px 0;
+    list-style: none;
+    margin: 0;
+
+    li {
+        position: relative;
+        margin: 0;
+
+        a {
+            text-decoration: none;
+            position: relative;
+            display: block;
+            padding: 9px 14px;
+            margin: 1px 10px;
+            border-radius: 8px;
+            color: $light-sidebar-link-color;
+            z-index: 2;
+            align-items: center;
+            transition: color 200ms ease-in-out, background-color 200ms ease-in-out;
+
+            .icon {
+                color: var(--sidebar-icon-color);
+                transition: color 200ms ease-in-out;
+            }
+
+            span {
+                margin-left: 10px;
+            }
+
+            &:active,
+            &:hover,
+            &:focus {
+                color: $light-sidebar-link-hover-color;
+                background-color: var(--sidebar-hover-bg);
+
+                .icon {
+                    color: inherit;
+                }
+            }
+        }
+
+        // sub items: no dash icon, a thin guide line under the parent icon instead
+        ul {
+            list-style: none;
+            position: relative;
+            padding: 0;
+            margin: 0;
+            max-height: 0;
+            overflow: hidden;
+            z-index: 1;
+            transition: max-height 300ms ease;
+
+            &::before {
+                content: "";
+                position: absolute;
+                top: 4px;
+                bottom: 4px;
+                left: 32px;
+                border-left: 1px solid var(--sidebar-guide-color);
+            }
+
+            li {
+                a {
+                    padding: 7px 14px 7px 26px;
+                    margin-left: 32px;
+                    border-top-left-radius: 0;
+                    border-bottom-left-radius: 0;
+                    color: $light-sidebar-link-color;
+
+                    &:hover {
+                        color: $light-sidebar-link-hover-color;
+                    }
+
+                    svg {
+                        display: none;
+                    }
+
+                    span {
+                        margin-left: 0;
+                    }
+                }
+
+                &.active > a {
+                    color: var(--sidebar-active-color);
+                    background-color: transparent;
+                    font-weight: $font-weight-medium;
+                    box-shadow: inset 2px 0 0 var(--sidebar-active-color);
+                }
+            }
+        }
+
+    }
+
+    li.active {
+        >a {
+            color: var(--sidebar-active-color) !important;
+            background-color: var(--sidebar-active-bg);
+            font-weight: $font-weight-medium;
+
+            .icon {
+                color: inherit;
+            }
+        }
+    }
+
+    .badge {
+        float: right;
+        margin-top: 2px !important;
+        padding: 3px 6px;
+    }
+
+    .expand.open {
+        ul {
+            max-height: 1000px;
+        }
+    }
+}
+
+#sidebar-menu {
+    li.expand {
+        &.open>a::before {
+            content: " ";
+            border: solid;
+            border-width: 0 .075rem .075rem 0;
+            display: inline-block;
+            padding: 2px;
+            position: absolute;
+            right: 1.5rem;
+            transition: all .2s ease-out;
+            transform: rotate(-135deg);
+            top: 19px;
+        }
+
+        >a::before {
+            content: " ";
+            border: solid;
+            border-width: 0 .075rem .075rem 0;
+            display: inline-block;
+            padding: 2px;
+            transform: rotate(45deg);
+            position: absolute;
+            top: 16px;
+            opacity: 0.6;
+            right: 1.5rem;
+            transition: all .2s ease-out;
+        }
+    }
+}

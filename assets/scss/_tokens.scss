@@ -1,0 +1,135 @@
+// Design tokens – the single place to tune typography, text colors and chart colors.
+//
+// Values are exposed as CSS custom properties on :root, so a color theme
+// (assets/scss/color/*.scss) restyles the app by overriding a few of them:
+//     :root { --app-text-color: #3f3f46; --chart-primary: #18181b; }
+// Use the SCSS aliases ($font-size-sm, $font-weight-semibold...) in style rules.
+
+// Typography
+
+$font-family-base: var(--app-font-family);
+
+$font-size-base: var(--app-font-size);
+$font-size-sm: var(--app-font-size-sm);
+$font-size-xs: var(--app-font-size-xs);
+$font-size-lg: var(--app-font-size-lg);
+$font-size-page-title: var(--app-font-size-page-title);
+$font-size-stat: var(--app-font-size-stat);
+$font-size-h4: var(--app-font-size-h4);
+
+$font-weight-normal: var(--app-font-weight-normal);
+$font-weight-medium: var(--app-font-weight-medium);
+$font-weight-semibold: var(--app-font-weight-semibold);
+
+$text-color: var(--app-text-color);
+$heading-color: var(--app-heading-color);
+$muted-color: var(--app-muted-color);
+$app-link-color: var(--app-link-color);
+$app-link-hover-color: var(--app-link-hover-color);
+
+// surfaces: hairline borders, a light tinted background (pills, notes, hovers) and the text color on a $heading-color fill
+$app-border-color: var(--app-border-color);
+$app-subtle-bg: var(--app-subtle-bg);
+$app-heading-contrast-color: var(--app-heading-contrast-color);
+
+:root {
+    --app-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --app-font-size: 14px;
+    --app-font-size-sm: 12.25px;
+    --app-font-size-xs: 11.2px;
+    --app-font-size-lg: 16px;
+    --app-font-size-page-title: 1.4em;
+    --app-font-size-stat: 1.6rem;
+    --app-font-size-h4: 18px;
+    --app-sidebar-font-size: 15px;
+
+    --app-font-weight-normal: 400;
+    --app-font-weight-medium: 500;
+    --app-font-weight-semibold: 600;
+
+    --app-text-color: #4a5964;
+    --app-heading-color: #394b5d;
+    --app-muted-color: #929ba2;
+    --app-link-color: #1a44a8;
+    --app-link-hover-color: #2563eb;
+    --app-sidebar-text-color: #394b5d;
+    --app-placeholder-color: #999999;
+
+    --app-border-color: #f2f1f1;
+    --app-subtle-bg: rgba(0, 0, 0, 0.04);
+    --link-list-input-bg: #ffffff; // inputs of an opened row in the link list editor (settings top menu / footer)
+    --public-navbar-bg: #ffffff; // public top bar color, the glass state on scroll mixes it with transparency
+    --app-heading-contrast-color: #ffffff;
+
+    // Profile header (team member / contact view): cover band behind the avatar (a full `background` value),
+    // soft cool gradient tinted by the primary blue; avatar ring = card background
+    --profile-cover-bg: radial-gradient(circle at 15% 120%, rgba(102, 144, 244, 0.28), transparent 55%),
+        radial-gradient(circle at 85% -20%, rgba(79, 176, 242, 0.22), transparent 50%),
+        linear-gradient(120deg, #e4ebfb 0%, #eef1f8 50%, #e5f0fa 100%);
+    --profile-avatar-ring: #ffffff;
+
+    // Left menu (_sidebar.scss): soft tinted active item, muted icons, guide line beside sub items.
+    // Themes with their own menu colors set the icon color to currentColor and the active colors to their own.
+    --sidebar-icon-color: #8592a3;
+    --sidebar-hover-bg: #f2f5fa;
+    --sidebar-active-bg: rgba(102, 144, 244, 0.12);
+    --sidebar-active-color: #3d6be0;
+    --sidebar-guide-color: #e3e8f0;
+
+    // Charts (read by AppChart in general_helper.js) – the accent family below, primary first
+    --chart-primary: #6690f4;
+    --chart-secondary: #9aa5b8;
+    --chart-accent: #5b6fd8;
+    --chart-info: #4fb0f2;
+    --chart-warning: #f39a4c;
+    --chart-danger: #f2677f;
+    --chart-income: #33b996;
+    --chart-expense: #f2677f;
+    --chart-text: #898fa9;
+    --chart-grid: rgba(107, 115, 148, 0.1);
+    --chart-palette: #6690f4, #33b996, #f2677f, #f39a4c, #9b84f0, #4fb0f2, #f2b93b, #5b6fd8, #9aa5b8, #e57fb8, #3fc4c9, #a3c75a, #14baa0, #ff3d67, #3b81f6, #6165f2, #f59f0f, #fbcd16, #e84c3d, #40e0d0, #e67f22, #36a2eb, #ff6283, #4bc0c0, #ff9f40, #32cd32, #9370db, #ffd700, #008080, #ff6347, #7b68ee, #ff4500, #6a5acd, #00ff7f, #8b008b, #ff8c00, #00ced1, #ff69b4, #48d1cc, #ff1493, #1e90ff, #adff2f, #8a2be2, #9932cc, #228b22, #ba55d3, #3cb371, #800000, #7fffd4, #8b0000, #dc143c;
+
+    // Public footer (sign in page, public pages)
+    --footer-bg: #0d111f;
+    --footer-text: #898fa9;
+    --footer-heading: #ffffff;
+    --footer-link-hover: #5b73e8;
+    --footer-border: #262f40;
+    --footer-social-border: #2f3541;
+
+    // Fixed status colors used by widgets
+    --status-overdue: #f2677f;
+    --status-not-paid: #f2b93b;
+    --status-partially-paid: #6690f4;
+    --status-fully-paid: #5b6fd8;
+    --status-draft: #9aa5b8;
+    --status-ticket-new: #f2b93b;
+    --status-ticket-open: #f2677f;
+    --status-ticket-closed: #5b6fd8;
+
+    // Dashboard widget cards (_dashboard.scss)
+    --widget-border-color: #e6eaf0;
+    --widget-radius: 12px;
+    --widget-header-icon-color: var(--accent-blue);
+}
+
+// Accent family: soft hues tuned to the primary #6690f4 (similar lightness / saturation), used by dashboard
+// widget icons, widget numbers, statuses and charts. --accent-<name> = full color, --accent-<name>-soft = icon tile tint.
+$accent-colors: (
+    blue: #6690f4,
+    indigo: #5b6fd8,
+    sky: #4fb0f2,
+    teal: #33b996,
+    coral: #f2677f,
+    orange: #f39a4c,
+    amber: #f2b93b,
+    violet: #9b84f0,
+    slate: #8b96aa
+);
+
+:root {
+    @each $name, $color in $accent-colors {
+        --accent-#{$name}: #{$color};
+        --accent-#{$name}-soft: #{rgba($color, 0.12)};
+    }
+}

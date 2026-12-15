@@ -1,0 +1,32 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# CodeIgniter writable runtime data
+/writable/cache/*
+/writable/logs/*
+/writable/session/*
+/writable/debugbar/*
+/writable/uploads/*
+!/writable/**/.gitkeep
+!/writable/**/index.html
+
+# User uploads & generated files
+/files/temp/*
+/files/profile_images/*
+/files/project_files/*
+/files/timeline_files/*
+/files/general/*
+!/files/**/index.html
+
+# Dependencies & build artifacts
+/vendor/
+/node_modules/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

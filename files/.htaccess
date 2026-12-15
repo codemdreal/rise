@@ -1,0 +1,34 @@
+# Uploaded files must never run as code.
+
+# Deny any file which has a php family extension anywhere in the name (ex: x.php, x.php.jpg)
+<FilesMatch "(?i)\.(php\d?|phtml|pht|phar|phps|inc)(\.|$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Don't map any extension to the php handler in this folder
+<IfModule mod_mime.c>
+    RemoveHandler .php .phtml .pht .phar .phps .inc .php3 .php4 .php5 .php7 .php8
+    RemoveType .php .phtml .pht .phar .phps .inc .php3 .php4 .php5 .php7 .php8
+</IfModule>
+
+# Turn off the php engine (only with mod_php, php_flag breaks php-fpm servers)
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php5.c>
+    php_flag engine off
+</IfModule>
+
+# Plain text code files (ex: script_php.code.txt) are served as text, never sniffed as html
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>

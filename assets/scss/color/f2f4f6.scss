@@ -1,0 +1,1482 @@
+// Minimal light theme: white surfaces, hairline borders, near-black accents, Inter everywhere.
+
+$white: #FFF;
+$theme-color: #18181B;
+$theme-color-focus: #3F3F46;
+$theme-color-dark: #000;
+$background-color: #FFF;
+$surface-hover: #F7F8F9;
+$surface-active: #F2F4F6;
+$border-color: #E6E8EB;
+$border-strong: #D4D7DC;
+$heading-color: #18181B;
+$text-color: #3F3F46;
+$muted-color: #71717A;
+$placeholder-color: #A1A1AA;
+$focus-ring: rgba(24, 24, 27, 0.06);
+$focus-border: #A1A1AA;
+$radius: 8px;
+
+// Design tokens (see assets/scss/_tokens.scss): text, charts and status colors
+
+:root {
+    --app-text-color: #{$text-color};
+    --app-heading-color: #{$heading-color};
+    --app-muted-color: #{$muted-color};
+    --app-link-color: #{$theme-color};
+    --app-link-hover-color: #{$theme-color-focus};
+    --app-sidebar-text-color: #{$text-color};
+    --app-placeholder-color: #{$placeholder-color};
+    --app-border-color: #{$border-color};
+
+    --chart-primary: #18181b;
+    --chart-secondary: #a1a1aa;
+    --chart-accent: #3f3f46;
+    --chart-info: #52525b;
+    --chart-warning: #71717a;
+    --chart-danger: #dc2626;
+    --chart-income: #16a34a;
+    --chart-expense: #dc2626;
+    --chart-text: #71717a;
+    --chart-grid: rgba(24, 24, 27, 0.06);
+    --chart-palette: #18181b, #71717a, #a1a1aa, #3f3f46, #d4d4d8, #52525b, #64748b, #94a3b8, #78716c, #a8a29e, #475569, #cbd5e1, #57534e, #e4e4e7, #334155, #d6d3d1;
+
+    --status-overdue: #dc2626;
+    --status-not-paid: #a1a1aa;
+    --status-partially-paid: #52525b;
+    --status-fully-paid: #18181b;
+    --status-draft: #d4d4d8;
+    --status-ticket-new: #a1a1aa;
+    --status-ticket-open: #dc2626;
+    --status-ticket-closed: #18181b;
+
+    --footer-bg: #{$theme-color};
+    --footer-text: #a1a1aa;
+    --footer-heading: #fafafa;
+    --footer-link-hover: #ffffff;
+    --footer-border: rgba(255, 255, 255, 0.08);
+    --footer-social-border: rgba(255, 255, 255, 0.14);
+}
+
+// Base
+
+html,
+body {
+    background-color: $background-color !important;
+    color: $text-color;
+    --bs-body-color: #{$text-color};
+    --bs-body-bg: #{$background-color};
+    --bs-border-color: #{$border-color};
+    --bs-primary: #{$theme-color};
+    --bs-primary-rgb: 24, 24, 27;
+    --bs-link-color: #{$theme-color};
+    --bs-link-hover-color: #{$theme-color-focus};
+}
+
+strong,
+b,
+.card-title {
+    color: $heading-color;
+}
+
+h1,
+h2,
+h3,
+h4 {
+    letter-spacing: -0.01em;
+}
+
+a:hover,
+a:focus,
+a:active {
+    color: $theme-color-focus;
+}
+
+.text-muted,
+.text-secondary,
+small {
+    color: $muted-color !important;
+}
+
+hr {
+    border-color: $border-color;
+    opacity: 1;
+}
+
+::selection {
+    background: $surface-active;
+    color: $heading-color;
+}
+
+// Topbar
+
+.navbar-custom,
+.public-navbar {
+    background-color: $white !important;
+    border-bottom: 1px solid $border-color;
+    box-shadow: none !important;
+
+    .nav-link,
+    .navbar-nav .nav-link {
+        color: $text-color !important;
+
+        &:hover,
+        &:focus {
+            color: $heading-color !important;
+        }
+    }
+
+    .dropdown-toggle .user-name,
+    .user-name {
+        color: $heading-color;
+    }
+}
+
+// Sidebar
+
+.sidebar-scroll,
+#timeline .post-content .post-date span {
+    background: $white;
+}
+
+.sidebar,
+.sidebar-brand {
+    background: $white !important;
+}
+
+.sidebar {
+    border-right: 1px solid $border-color !important;
+}
+
+.sidebar-brand {
+    border-bottom-color: $border-color !important;
+}
+
+.sidebar-menu {
+    li {
+        a {
+            color: $text-color;
+            border-radius: $radius;
+
+            .menu-text {
+                color: inherit;
+            }
+
+            &:active,
+            &:hover,
+            &:focus {
+                color: $heading-color !important;
+                background-color: $surface-hover;
+            }
+        }
+
+        ul {
+            li {
+                a {
+                    color: $muted-color;
+
+                    &:hover {
+                        color: $heading-color;
+                        background-color: $surface-hover;
+                    }
+                }
+
+                &.active > a {
+                    color: $heading-color !important;
+                    background-color: $surface-active;
+                }
+            }
+        }
+    }
+
+    li.active,
+    li.main.active {
+        >a {
+            color: $heading-color !important;
+            background-color: $surface-active !important;
+            font-weight: 500;
+        }
+    }
+}
+
+.sidebar-toggled {
+    .sidebar-menu {
+        li {
+            &:hover {
+                background-color: $surface-hover;
+            }
+        }
+    }
+}
+
+.sidebar-scroll {
+    &::-webkit-scrollbar-thumb {
+        background: rgba(0, 0, 0, 0.08);
+    }
+
+    &::-webkit-scrollbar-thumb:hover,
+    &::-webkit-scrollbar-thumb:active {
+        background: rgba(0, 0, 0, 0.16);
+    }
+}
+
+@media (min-width: 991px) {
+    .sidebar {
+        background: $white;
+        border-right-color: $border-color;
+    }
+}
+
+@media (max-width: 500px) {
+    .sidebar {
+        &.sidebar-off {
+            background-color: $white;
+        }
+
+        .sidebar-scroll {
+            border-top-color: $border-color !important;
+        }
+
+        #left-menu-topbar-button-container .nav-link,
+        .sidebar-toggle-btn {
+            color: $text-color !important;
+        }
+    }
+}
+
+// Surfaces
+
+.card,
+.widget,
+.page-title,
+.box,
+.settings,
+.help-catagory,
+.content-sidebar {
+    border-color: $border-color;
+}
+
+.card {
+    border: 1px solid $border-color !important;
+    border-radius: 12px;
+    box-shadow: none !important;
+
+    .card-header {
+        background-color: $white;
+        border-bottom-color: $border-color;
+    }
+
+    .card-footer {
+        background-color: $white;
+        border-top-color: $border-color;
+    }
+}
+
+// The dropdown draws the border, the card inside it must not
+
+.message-dropdown .card,
+.notification-dropdown .card {
+    border: 0 !important;
+}
+
+// Inner corners follow the card's 12px radius, otherwise the white header paints over the rounded border
+
+.card:not(.rounded-0):not(.rounded-top-0) > :first-child {
+    border-top-left-radius: 11px !important;
+    border-top-right-radius: 11px !important;
+}
+
+.card:not(.rounded-0):not(.rounded-bottom-0) > :last-child {
+    border-bottom-left-radius: 11px !important;
+    border-bottom-right-radius: 11px !important;
+}
+
+.page-title {
+    background: $white;
+    border-bottom-color: $border-color;
+}
+
+.bg-white,
+.default-bg {
+    background-color: $white !important;
+}
+
+.bg-off-white {
+    background-color: $surface-hover !important;
+}
+
+.b-a,
+.b-t,
+.b-r,
+.b-b,
+.b-l,
+.border,
+.border-top,
+.border-bottom,
+.border-start,
+.border-end {
+    border-color: $border-color !important;
+}
+
+// Dashboard widget icons: same soft accent tiles as the default theme (_dashboard.scss), but only cool hues –
+// warm orange / yellow tiles become violet (this theme has no warm tints)
+
+.widget-icon {
+    &.bg-orange,
+    &.bg-warning {
+        --widget-accent: var(--accent-violet);
+        --widget-accent-soft: var(--accent-violet-soft);
+    }
+}
+
+// Tabs
+
+.nav-tabs {
+    border-color: $border-color !important;
+
+    li {
+        a {
+            color: $muted-color;
+            font-weight: 500;
+
+            &:hover,
+            &:focus,
+            &:active {
+                color: $theme-color !important;
+            }
+        }
+
+        .active,
+        &.active {
+            color: $theme-color !important;
+            font-weight: 500;
+        }
+
+        &:not(.title-tab) a::after {
+            background-color: $theme-color;
+        }
+    }
+}
+
+.list-group-item {
+    border-color: $border-color;
+}
+
+.list-group-item.active {
+    background: $surface-active;
+    border-color: $border-color;
+    color: $heading-color;
+
+    &:focus,
+    &:hover {
+        background: $surface-active;
+        border-color: $border-color;
+        color: $heading-color;
+    }
+}
+
+a.list-group-item:not(.active),
+button.list-group-item:not(.active),
+.list-group-item-action:not(.active) {
+    &:hover {
+        background: $surface-hover;
+    }
+}
+
+// Buttons
+
+.btn {
+    border-radius: $radius;
+    box-shadow: none !important;
+}
+
+.btn-primary,
+.btn-info {
+    background-color: $theme-color;
+    border-color: $theme-color;
+    color: $white;
+
+    &:hover,
+    &:active,
+    &:focus,
+    &.active {
+        background-color: $theme-color-focus !important;
+        border-color: $theme-color-focus !important;
+        color: $white !important;
+    }
+
+    svg,
+    .icon {
+        color: $white;
+    }
+}
+
+.btn-default,
+.btn-light,
+.btn-outline-light {
+    background-color: $white;
+    border: 1px solid $border-color;
+    color: $heading-color;
+
+    &:hover,
+    &:active,
+    &:focus,
+    &.active {
+        background-color: $surface-hover !important;
+        border-color: $border-strong !important;
+        color: $heading-color !important;
+    }
+}
+
+.btn-secondary {
+    background-color: $surface-active;
+    border-color: $surface-active;
+    color: $heading-color;
+
+    &:hover,
+    &:active,
+    &:focus {
+        background-color: $border-color !important;
+        border-color: $border-color !important;
+        color: $heading-color !important;
+    }
+}
+
+.bg-success {
+    background-color: $theme-color-focus !important;
+}
+
+.bg-dark-success {
+    background: $theme-color-dark;
+}
+
+.bg-primary {
+    background-color: $theme-color !important;
+}
+
+.text-primary {
+    color: $theme-color !important;
+}
+
+.border-primary {
+    border-color: $theme-color !important;
+}
+
+.progress {
+    background-color: $surface-active;
+}
+
+.progress-bar.bg-primary {
+    background-color: $theme-color !important;
+}
+
+.badge.bg-primary {
+    background-color: $theme-color !important;
+}
+
+.circle-done {
+    color: $theme-color;
+}
+
+.app-alert {
+    &.alert-success {
+        background-color: $theme-color;
+        color: $white;
+    }
+}
+
+// Forms
+
+.form-control,
+.form-select,
+.general-form .form-control,
+.input-group-text {
+    background-color: $white !important;
+    border: 1px solid $border-color !important;
+    border-radius: $radius;
+    color: $heading-color;
+    box-shadow: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+// Soft hover, then a clear but gentle focus: darker border + wide faint ring
+
+.form-control:hover:not(:focus):not(:disabled),
+.form-select:hover:not(:focus):not(:disabled) {
+    border-color: $border-strong !important;
+}
+
+.input-group-text {
+    color: $muted-color;
+}
+
+.form-control:focus,
+.form-select:focus,
+.general-form .form-control:focus {
+    background-color: $white !important;
+    border-color: $focus-border !important;
+    box-shadow: 0 0 0 4px $focus-ring !important;
+}
+
+.general-form.white .form-control {
+    border-color: $border-color !important;
+}
+
+.form-check-input {
+    border-color: $border-strong;
+
+    &:checked {
+        background-color: $theme-color !important;
+        border-color: $theme-color !important;
+    }
+
+    &:focus {
+        box-shadow: 0 0 0 3px $focus-ring;
+        border-color: $border-strong;
+    }
+}
+
+.select2-container .select2-choice,
+.select2-container .select2-choices,
+.select2-container-multi .select2-choices {
+    background-color: $white !important;
+    background-image: none !important;
+    border: 1px solid $border-color !important;
+    border-radius: $radius !important;
+    box-shadow: none !important;
+    color: $heading-color;
+}
+
+.select2-container-active .select2-choice,
+.select2-container-active .select2-choices,
+.select2-dropdown-open .select2-choice {
+    border-color: $focus-border !important;
+    box-shadow: 0 0 0 4px $focus-ring !important;
+}
+
+// select2 containers carry .form-control: only the inner choice draws the border
+
+.select2-container.form-control {
+    border: none !important;
+    padding: 0 !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.select2-drop,
+.select2-drop-active {
+    border-color: $border-color !important;
+    border-radius: 0 0 $radius $radius;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+.select2-search input {
+    border-color: $border-color !important;
+    border-radius: 6px;
+}
+
+.select2-results .select2-highlighted {
+    background-color: $surface-active;
+    color: $heading-color;
+}
+
+.select2-container-multi .select2-choices .select2-search-choice {
+    background: $surface-active !important;
+    border-color: $border-color !important;
+    color: $heading-color;
+    box-shadow: none;
+}
+
+// Dropdowns and modals
+
+.dropdown-menu {
+    border: 1px solid $border-color;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+}
+
+.dropdown-item {
+    color: $text-color;
+
+    &:hover,
+    &:focus {
+        background-color: $surface-hover;
+        color: $heading-color;
+    }
+
+    &.active,
+    &:active {
+        background-color: $surface-active;
+        color: $heading-color;
+    }
+}
+
+.modal-content {
+    border: 1px solid $border-color;
+    border-radius: 12px;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.08);
+}
+
+.modal-header,
+.modal-footer {
+    border-color: $border-color;
+}
+
+// Tables
+
+.table,
+table.dataTable {
+    --bs-table-hover-bg: #{$surface-hover};
+    border-color: $border-color;
+
+    th,
+    td {
+        border-color: $border-color !important;
+    }
+
+    thead th {
+        color: $muted-color;
+        font-weight: 500;
+    }
+}
+
+// Row hover / selected row (inbox, compact list views): same selectors as _plugin.scss so the theme wins
+
+.dataTable:not(.js-selection-mode) {
+    td:hover {
+        background: $surface-hover;
+    }
+
+    tbody tr:hover td {
+        background: $surface-hover !important;
+    }
+
+    tbody tr.active {
+
+        td,
+        &:hover td {
+            background: $surface-active !important;
+            color: $heading-color !important;
+        }
+
+        .badge {
+            background-color: $white !important;
+            border: 1px solid $border-color;
+            color: $heading-color !important;
+        }
+    }
+}
+
+body .dataTable:not(.js-selection-mode) tbody tr.active td {
+
+    a,
+    .text-default {
+        color: $heading-color !important;
+    }
+
+    .text-off {
+        color: $muted-color !important;
+    }
+}
+
+.dataTable.js-selection-mode .batch-operation-selected td {
+
+    &,
+    &:hover {
+        background-color: $surface-active !important;
+    }
+}
+
+td {
+    &.dropdown-option button {
+        &:hover {
+            background: $surface-active;
+            border-color: $border-color;
+        }
+    }
+}
+
+.dt-container .dt-paging .dt-paging-button.active .page-link,
+.page-item.active .page-link,
+.pagination>.active>a {
+    background-color: $surface-active !important;
+    border-color: $border-color !important;
+    color: $heading-color !important;
+    font-weight: 500;
+}
+
+.page-link {
+    color: $text-color;
+    border-color: $border-color;
+}
+
+// Pickers and editors
+
+.datepicker table tr td {
+    &.active.active {
+        background: $theme-color;
+        border-color: $theme-color;
+
+        &:hover {
+            background: $theme-color;
+            border-color: $theme-color;
+        }
+    }
+
+    span.active {
+
+        &.active,
+        &:hover.active {
+            background: $theme-color;
+            border-color: $theme-color;
+        }
+
+        &.disabled {
+
+            &.active,
+            &:hover.active {
+                background: $theme-color;
+                border-color: $theme-color;
+            }
+        }
+
+        &.active:hover {
+            background: $theme-color;
+            border-color: $theme-color;
+        }
+    }
+
+    &.today {
+        background: $surface-active;
+    }
+}
+
+.atwho-view .cur,
+.note-hint-group .active,
+.note-hint-item:hover {
+    background-color: $surface-active !important;
+    color: $heading-color !important;
+}
+
+.note-editor.note-frame {
+    border-color: $border-color !important;
+    border-radius: $radius;
+}
+
+.note-toolbar {
+    background: $white !important;
+    border-color: $border-color !important;
+}
+
+.fc-button-primary,
+.fc-button {
+    background-color: $white !important;
+    border-color: $border-color !important;
+    color: $heading-color !important;
+
+    &.fc-button-active,
+    &:hover {
+        background-color: $surface-active !important;
+    }
+}
+
+.fc-day-today {
+    background-color: $surface-hover !important;
+}
+
+.kanban-item {
+    border: 1px solid $border-color;
+    border-radius: $radius;
+    box-shadow: none;
+}
+
+.dropzone,
+.post-dropzone {
+    border-color: $border-color;
+}
+
+// Floating chat button: white circle with a hairline border, solid dark when there are unread messages
+
+.init-chat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background-color: $white;
+    border: 1px solid $border-color;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    color: $heading-color;
+
+    svg,
+    .icon {
+        color: $heading-color;
+    }
+
+    > span {
+        display: flex;
+        line-height: 1;
+    }
+
+    svg {
+        margin: 0 !important;
+    }
+
+    &:hover {
+        background-color: $surface-hover;
+    }
+
+    // store cart count: a small solid pill on the button's corner, out of the icon's flow
+    .cart-badge.badge {
+        position: absolute !important;
+        top: -4px !important;
+        right: -4px;
+        margin: 0 !important;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        border: 2px solid $white;
+        border-radius: 9px;
+        background-color: $theme-color !important;
+        color: $white !important;
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 14px;
+    }
+
+    &.has-message {
+        background-color: $theme-color;
+        border-color: $theme-color;
+        color: $white;
+
+        svg,
+        .icon {
+            color: $white;
+        }
+    }
+}
+
+.color-tag.active {
+    box-shadow: 0 0 0 2px $white, 0 0 0 3px $theme-color;
+}
+
+// Layout: borderless, edge-to-edge list pages (kept from the original f2f4f6 theme)
+
+#page-loader {
+    background-color: $background-color;
+}
+
+.sidebar-menu li a {
+    padding: 7px 18px 6px;
+}
+
+.sidebar-brand {
+    height: 67px;
+}
+
+$flat-pages: events, clients, projects, tasks, leads, subscriptions, invoices, orders, invoice_payments, items, contracts, estimates, estimate_requests, proposals, notes, team_members, attendance, leaves, announcements, tickets, expenses;
+
+@each $page in $flat-pages {
+    .#{$page}-page .page-wrapper {
+        padding: 0 !important;
+    }
+
+    .#{$page}-page .page-wrapper .card {
+        border: none !important;
+    }
+}
+
+.todo-page .page-wrapper .card,
+.timesheets-page.reports-page .card {
+    border: none !important;
+}
+
+.events-page .nav-tabs,
+.projects-page .page-title,
+.tasks-page .nav-tabs,
+.subscriptions-page .page-title,
+.invoices-page .nav-tabs,
+.orders-page .page-title,
+.invoice_payments-page .nav-tabs,
+.items-page .page-title,
+.contracts-page .page-title,
+.estimates-page .nav-tabs,
+.proposals-page .page-title,
+.estimate_requests-page .nav-tabs,
+.notes-page .nav-tabs,
+.announcements-page .page-title,
+.tickets-page .nav-tabs,
+.expenses-page .nav-tabs {
+    border-left: none !important;
+}
+
+.todo-page .page-wrapper {
+    padding: 25px 0 !important;
+}
+
+.reports-page .page-wrapper {
+    padding: 25px 10px !important;
+}
+
+.reports-page #page-content {
+    padding: 0 !important;
+}
+
+.circle-loader {
+    border-color: $border-color;
+    border-top-color: $theme-color;
+}
+
+// Status badges: soft tinted pills that keep their meaning
+
+.badge {
+    font-weight: 500;
+    border-radius: 6px;
+}
+
+.badge.bg-primary,
+.badge.bg-secondary {
+    background-color: $surface-active !important;
+    color: $heading-color !important;
+}
+
+.badge.bg-success {
+    background-color: #E6F4EA !important;
+    color: #1E6B3A !important;
+}
+
+.badge.bg-info {
+    background-color: #E7EFFB !important;
+    color: #1F4FA8 !important;
+}
+
+.badge.bg-warning {
+    background-color: $surface-active !important;
+    color: $text-color !important;
+}
+
+// No yellow: warning surfaces use neutral gray
+
+.alert-warning,
+.install-pwa-button {
+    background-color: $surface-active !important;
+    border-color: $border-color !important;
+    color: $heading-color !important;
+
+    a,
+    svg,
+    .icon {
+        color: $heading-color !important;
+    }
+}
+
+.badge.bg-danger {
+    background-color: #FBE7E6 !important;
+    color: #A8261D !important;
+}
+
+// Profile header (users/profile_header.php): square top corners on the card and its cover band (neutral cool grays, no tint)
+
+:root {
+    --sidebar-icon-color: currentColor;
+    --sidebar-active-color: #{$heading-color};
+    --sidebar-guide-color: #{$border-color};
+    --profile-cover-bg: radial-gradient(circle at 15% 120%, rgba(24, 24, 27, 0.06), transparent 55%),
+        linear-gradient(120deg, #eceef1 0%, #f4f5f7 50%, #eef0f3 100%);
+}
+
+.page-wrapper .card.profile-header,
+.page-wrapper .card.profile-header > .profile-header-cover {
+    border-top-left-radius: 0 !important;
+    border-top-right-radius: 0 !important;
+}
+
+// Cards inside grid columns (overview widgets) keep their border on borderless list pages
+
+body .page-wrapper [class*="col-"]:not(.col-md-12):not(.col-sm-12):not(.col-lg-12):not(.col-12) .card {
+    border: 1px solid $border-color !important;
+}
+
+.page-wrapper .tab-content > #overview {
+    padding: 0 20px;
+}
+
+// Settings / help left menu: same family as the main sidebar
+
+#settings-left-menu-accordion .settings-anchor,
+#help-left-menu-accordion .settings-anchor,
+#template-list-box .settings-anchor {
+    font-size: 14px;
+    font-weight: 500;
+    color: $heading-color;
+}
+
+.help-catagory.list-group .list-group-item {
+    border: none !important;
+    border-radius: $radius !important;
+    margin-bottom: 2px;
+    padding: 7px 12px;
+    color: $text-color;
+    text-indent: 0;
+
+    &:hover {
+        border-left: none !important;
+        text-indent: 0;
+        background: $surface-hover;
+        color: $heading-color;
+    }
+
+    &.active {
+        border-left: none !important;
+        text-indent: 0;
+        background: $surface-active;
+        color: $heading-color;
+        font-weight: 500;
+    }
+}
+
+// Buttons: neutral pressed / active states (primary keeps its own dark state)
+
+.btn:where(:not(.btn-primary, .btn-info, .btn-danger, .btn-success)) {
+
+    &.active,
+    &:first-child:active,
+    &.show {
+        background-color: $surface-active !important;
+        border-color: $border-color !important;
+        color: $heading-color !important;
+    }
+}
+
+:not(.btn-check) + .btn:where(:not(.btn-primary, .btn-info, .btn-danger, .btn-success)):active,
+.btn-check:checked + .btn:where(:not(.btn-primary)) {
+    background-color: $surface-active !important;
+    border-color: $border-color !important;
+    color: $heading-color !important;
+}
+
+.btn-success {
+    background-color: $theme-color;
+    border-color: $theme-color;
+    color: $white;
+
+    &:hover,
+    &:active,
+    &:focus,
+    &.active {
+        background-color: $theme-color-focus !important;
+        border-color: $theme-color-focus !important;
+        color: $white !important;
+    }
+}
+
+.btn-danger {
+
+    &.active,
+    &:first-child:active {
+        background-color: #D92D20 !important;
+        border-color: #D92D20 !important;
+        color: $white !important;
+    }
+}
+
+.btn:focus-visible {
+    box-shadow: 0 0 0 3px $focus-ring !important;
+}
+
+.selection-handler-dropdown-btn.active {
+    background-color: $theme-color !important;
+    color: $white !important;
+
+    &:active,
+    &:focus {
+        background-color: $theme-color-focus !important;
+    }
+}
+
+// Compact view (tickets, invoices…): selected row text stays dark
+
+html .compact-view-active .dataTable:not(.js-selection-mode) tbody tr.active td {
+
+    a,
+    .text-default,
+    .text-off {
+        color: $heading-color !important;
+    }
+}
+
+// Chat
+
+.rise-chat-wrapper {
+    border: 1px solid $border-color;
+    border-radius: 12px !important;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.08) !important;
+}
+
+.rise-chat-header,
+.chat-topbar {
+    border-bottom: 1px solid $border-color;
+}
+
+.rise-chat-footer {
+    border-top-color: $border-color;
+    border-radius: 0 0 12px 12px;
+
+    &.footer-buttons-section {
+        box-shadow: none;
+    }
+
+    textarea::placeholder {
+        color: $placeholder-color;
+    }
+}
+
+.chat-tab .btn {
+    color: $muted-color;
+    background-color: transparent !important;
+    border-color: transparent !important;
+
+    &.active,
+    &:hover,
+    &:focus,
+    &:active {
+        color: $heading-color !important;
+    }
+}
+
+.unread {
+    border-left-color: $theme-color;
+}
+
+.message-row.unread {
+
+    strong,
+    span {
+        color: $heading-color;
+    }
+
+    strong {
+        font-weight: 600;
+    }
+}
+
+.chat-msg {
+    padding: 8px 12px;
+    line-height: 1.5;
+}
+
+.chat-other .chat-msg {
+    background-color: $surface-active;
+    color: $heading-color;
+}
+
+.chat-me .chat-msg {
+    background-color: $theme-color;
+    color: $white;
+
+    a {
+        color: $white;
+        text-decoration: underline;
+    }
+}
+
+// AI chat: your messages as soft gray bubbles, AI replies as plain readable text
+
+#js-ai-chat-messages-container {
+
+    .chat-me .chat-msg {
+        background-color: $surface-active;
+        color: $heading-color;
+
+        a {
+            color: $heading-color;
+        }
+    }
+
+    .chat-other .chat-msg {
+        background-color: transparent;
+        max-width: 100%;
+        padding: 4px 4px 4px 2px;
+        color: $text-color;
+    }
+
+    .chat-msg {
+
+        p {
+            margin: 0 0 8px;
+
+            &:last-child {
+                margin-bottom: 0;
+            }
+        }
+
+        ul,
+        ol {
+            padding-left: 20px;
+            margin: 0 0 8px;
+        }
+
+        code {
+            background: $surface-active;
+            border-radius: 4px;
+            padding: 1px 5px;
+            color: $heading-color;
+            font-size: 0.9em;
+        }
+
+        pre {
+            background: $surface-hover;
+            border: 1px solid $border-color;
+            border-radius: $radius;
+            padding: 10px 12px;
+            white-space: pre-wrap;
+
+            code {
+                background: none;
+                padding: 0;
+            }
+        }
+
+        table {
+            border-collapse: collapse;
+            margin: 6px 0;
+
+            th,
+            td {
+                border: 1px solid $border-color;
+                padding: 4px 8px;
+            }
+
+            th {
+                background: $surface-hover;
+                font-weight: 500;
+            }
+        }
+    }
+}
+
+.ai-response-container {
+    color: $text-color;
+}
+
+// Dashboard widgets
+
+.dt-buttons .btn,
+.dt-buttons .btn span {
+    color: $text-color;
+}
+
+.widget-details span {
+    color: $muted-color;
+}
+
+:root {
+    --widget-header-icon-color: #{$muted-color};
+}
+
+.dashboard-view .text-warning {
+    color: $muted-color !important;
+}
+
+// No yellow: warning text is gray
+
+.text-warning {
+    color: $muted-color !important;
+}
+
+// Sticky note widget: soft gray paper instead of yellow
+
+.sticky-note {
+    background-color: $surface-hover !important;
+    border: none !important;
+    border-radius: 0 0 11px 11px;
+    padding: 12px 14px;
+    color: $heading-color;
+}
+
+a.dark {
+    color: $heading-color;
+}
+
+.dt-info {
+    color: $muted-color !important;
+}
+
+.kanban-col .kanban-col-title {
+    color: $heading-color;
+}
+
+.btn.btn-default,
+.btn.datepicker-custom-selector {
+    color: $heading-color;
+}
+
+// Nested blocks that sit on the card's top edge (e.g. filter bars)
+
+.card:not(.rounded-0):not(.rounded-top-0) .rounded-top {
+    border-top-left-radius: 11px !important;
+    border-top-right-radius: 11px !important;
+}
+
+// Inline status / option popovers (task status, priority…)
+
+.app-popover {
+    border: 1px solid $border-color;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+
+    .list-group-item {
+        border: none;
+        border-radius: 6px;
+        margin: 0 4px;
+        width: auto;
+        color: $text-color;
+
+        &:hover {
+            background-color: $surface-hover;
+            color: $heading-color;
+        }
+
+        &.active {
+            background-color: $surface-active !important;
+            color: $heading-color !important;
+            font-weight: 500;
+        }
+    }
+}
+
+// Page / table loaders
+
+.app-loader .loading,
+.table-loader .loading {
+    border-color: $border-color;
+    border-top-color: $theme-color;
+}
+
+// Topbar search: one bordered bar, type chip + borderless input inside
+
+.global-search-modal .modal-content {
+    border-radius: 12px !important;
+    border: 1px solid $border-color;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.1);
+}
+
+.search-modal {
+    padding: 8px 10px;
+
+    .select2-container.form-control .select2-choice,
+    .select2-choice {
+        background-color: $surface-active !important;
+        border: none !important;
+        box-shadow: none !important;
+        color: $heading-color;
+    }
+
+    .help-search-box,
+    .help-search-box:focus,
+    .help-search-box:hover {
+        border: none !important;
+        background-color: transparent !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        font-size: 15px;
+        color: $heading-color;
+    }
+}
+
+.awesomplete ul {
+    border: 1px solid $border-color;
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+    padding: 4px;
+
+    li {
+        border-radius: 6px;
+        color: $text-color;
+
+        &[aria-selected="true"] {
+            background: $surface-active;
+            color: $heading-color;
+        }
+
+        &[aria-selected="false"]:hover {
+            background: $surface-hover;
+        }
+    }
+}
+
+// Mobile: flat list pages keep only the bottom hairline under the page title
+@media (max-width: 767px) {
+    @each $page in $flat-pages {
+        .#{$page}-page .page-title {
+            border-top: none !important;
+            border-right: none !important;
+            border-left: none !important;
+            border-radius: 0 !important;
+        }
+    }
+}
+
+#pwa-install-message-iphone {
+    background-color: $theme-color;
+    color: $white;
+
+    .btn-default {
+        border-color: $white;
+    }
+}
+
+// store cart button while the cart has items
+.init-cart-icon.has-cart-items,
+.init-cart-icon.has-cart-items:hover {
+    background-color: $theme-color;
+    border-color: $theme-color;
+    box-shadow: 0 4px 14px rgba(24, 24, 27, 0.3);
+
+    svg,
+    .icon {
+        color: $white;
+    }
+}
+
+// store item details page gallery
+.store-item-gallery {
+    .store-item-gallery-slides {
+        background-color: $surface-active;
+        border-radius: $radius;
+    }
+
+    .store-item-gallery-thumb {
+        border-radius: $radius;
+
+        &.active {
+            border-color: $theme-color;
+        }
+    }
+
+    .store-item-gallery-arrow {
+        border-color: $border-color;
+        color: $text-color;
+
+        &:hover:not(:disabled) {
+            background-color: $surface-hover;
+        }
+    }
+}
+
+// store item reviews and comments
+.store-item-feedback .store-feedback-team-badge,
+.store-item-tabs .store-feedback-count {
+    background-color: $surface-active;
+    color: $text-color;
+}
+
+.store-comment-thread,
+.store-review,
+.store-feedback-load-more {
+    border-color: $border-color;
+}
+
+.volume-control {
+    --volume-accent: #{$theme-color};
+    --volume-track: #{$border-color};
+}
