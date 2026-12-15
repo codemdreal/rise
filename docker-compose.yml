@@ -1,0 +1,53 @@
+# RISE on Dokploy (Compose deployment)
+# Set the DB_* / MYSQL_* values in Dokploy's Environment tab before deploying.
+# The values below are placeholders for local testing only — change them.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      # Informational only: RISE reads its DB settings from
+      # app/Config/Database.php, which the /install wizard fills in.
+      # Use these same values in the installer (host = db).
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-rise}
+      DB_USER: ${DB_USER:-rise}
+      DB_PASSWORD: ${DB_PASSWORD:-change-me-rise-db-password}
+    ports:
+      # For direct testing. In Dokploy you can instead attach a domain
+      # to this service (container port 80) and remove/ignore this mapping.
+      - "${APP_PORT:-8080}:80"
+    volumes:
+      # Persists the installed state: the installer rewrites index.php and
+      # app/Config/*.php, and uploads/cache live in files/ and writable/.
+      # NOTE: because the whole docroot is a volume, code updates from git
+      # will NOT appear until this volume is removed (fresh install).
+      - app_data:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    # mysql_native_password keeps PHP mysqli connections simple on MySQL 8.
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-rise}
+      MYSQL_USER: ${DB_USER:-rise}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-change-me-rise-db-password}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-change-me-rise-root-password}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  app_data:
+  db_data:
