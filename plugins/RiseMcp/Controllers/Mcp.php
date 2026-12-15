@@ -40,9 +40,14 @@ class Mcp extends Controller {
             OAuth::wwwAuthenticate($base)
         );
 
+        $authHeader = $this->request->getHeaderLine('Authorization');
+        if (!$authHeader) {
+            // Apache/proxies may pass Authorization via environment instead.
+            $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? (getenv('HTTP_AUTHORIZATION') ?: ''));
+        }
         $result = $server->handle(
             $this->request->getBody(),
-            $this->request->getHeaderLine('Authorization'),
+            $authHeader,
             $this->request->getIPAddress()
         );
 
