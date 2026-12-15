@@ -52,6 +52,7 @@ class Social_login_settings extends Security_Controller {
         }
         $this->store->set('allow_new_users', $this->request->getPost('allow_new_users') ? '1' : '0');
         $this->store->set('new_user_type', $this->request->getPost('new_user_type') === 'staff' ? 'staff' : 'client');
+        $this->store->set('require_connect', $this->request->getPost('require_connect') ? '1' : '0');
         $this->store->set('allowed_domains', trim((string) $this->request->getPost('allowed_domains')));
         session()->setFlashdata('social_login_message', 'Social Login settings saved.');
         return redirect()->to(get_uri('social_login_settings'));
