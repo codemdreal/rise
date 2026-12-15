@@ -33,7 +33,7 @@ class Mcp_settings extends Security_Controller {
             'message' => session()->getFlashdata('rise_mcp_message'),
             'login_user' => $this->login_user,
         );
-        return view('RiseMcp\Views\settings', $viewData);
+        return $this->template->rander('RiseMcp\Views\settings', $viewData);
     }
 
     public function create_token() {
