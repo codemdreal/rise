@@ -22,12 +22,14 @@ class Server {
     private $toolDefinitions;
     private $toolExecutor;
     private $auditor;
+    private $wwwAuthenticate;
 
-    public function __construct(callable $authenticator, callable $toolDefinitions, callable $toolExecutor, callable $auditor = null) {
+    public function __construct(callable $authenticator, callable $toolDefinitions, callable $toolExecutor, callable $auditor = null, $wwwAuthenticate = null) {
         $this->authenticator = $authenticator;
         $this->toolDefinitions = $toolDefinitions;
         $this->toolExecutor = $toolExecutor;
         $this->auditor = $auditor ?: function () {};
+        $this->wwwAuthenticate = $wwwAuthenticate;
     }
 
     /**
@@ -37,7 +39,13 @@ class Server {
         $auth = call_user_func($this->authenticator, self::bearerToken($authorizationHeader));
         if (!empty($auth['error'])) {
             $status = !empty($auth['rate_limited']) ? 429 : 401;
-            return array('status' => $status, 'body' => $this->error(null, -32001, $auth['error']));
+            $result = array('status' => $status, 'body' => $this->error(null, -32001, $auth['error']));
+            if ($status === 401 && $this->wwwAuthenticate) {
+                // MCP-spec OAuth discovery: point clients at the
+                // protected-resource metadata document.
+                $result['headers'] = array('WWW-Authenticate' => $this->wwwAuthenticate);
+            }
+            return $result;
         }
         $token = $auth['token'];
         $user = $auth['user'];
@@ -63,7 +71,7 @@ class Server {
                 return $this->ok($id, array(
                     'protocolVersion' => $version,
                     'capabilities' => array('tools' => array('listChanged' => false)),
-                    'serverInfo' => array('name' => 'rise-mcp', 'version' => '1.0.0'),
+                    'serverInfo' => array('name' => 'rise-mcp', 'version' => '1.1.0'),
                     'instructions' => 'Rise CRM MCP server. Access is limited to administrators; '
                         . 'read tokens can only call read tools. List tools to see what is available.',
                 ));
