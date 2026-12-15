@@ -27,6 +27,31 @@ class Store {
         return $this->prefix . 'mcp_audit_log';
     }
 
+    public function oauthClientsTable() {
+        return $this->prefix . 'mcp_oauth_clients';
+    }
+
+    public function oauthCodesTable() {
+        return $this->prefix . 'mcp_oauth_codes';
+    }
+
+    public function oauthRefreshTable() {
+        return $this->prefix . 'mcp_oauth_refresh_tokens';
+    }
+
+    private $ensured = false;
+
+    /** Lazily create/upgrade tables so already-activated installs gain OAuth. */
+    public function ensureInstalled() {
+        if ($this->ensured) {
+            return;
+        }
+        $this->ensured = true;
+        if (!$this->db->tableExists($this->oauthClientsTable())) {
+            $this->install();
+        }
+    }
+
     public function install() {
         $t = $this->tokensTable();
         $a = $this->auditTable();
@@ -58,12 +83,72 @@ class Store {
             KEY `token_id` (`token_id`),
             KEY `created_at` (`created_at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $c = $this->oauthClientsTable();
+        $this->db->query("CREATE TABLE IF NOT EXISTS `$c` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `client_id` VARCHAR(80) NOT NULL,
+            `client_secret_hash` CHAR(64) NULL,
+            `client_name` VARCHAR(120) NOT NULL DEFAULT '',
+            `redirect_uris` TEXT NOT NULL,
+            `grant_types` VARCHAR(255) NOT NULL DEFAULT '',
+            `response_types` VARCHAR(255) NOT NULL DEFAULT '',
+            `token_endpoint_auth_method` VARCHAR(40) NOT NULL DEFAULT 'none',
+            `registered_ip` VARCHAR(64) NULL,
+            `last_used_at` DATETIME NULL,
+            `created_at` DATETIME NOT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `client_id` (`client_id`),
+            KEY `registered_ip` (`registered_ip`, `created_at`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $codes = $this->oauthCodesTable();
+        $this->db->query("CREATE TABLE IF NOT EXISTS `$codes` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `code_hash` CHAR(64) NOT NULL,
+            `client_id` VARCHAR(80) NOT NULL,
+            `user_id` INT UNSIGNED NOT NULL,
+            `redirect_uri` TEXT NOT NULL,
+            `scope` ENUM('read','read_write') NOT NULL DEFAULT 'read',
+            `code_challenge` VARCHAR(128) NOT NULL,
+            `expires_at` DATETIME NOT NULL,
+            `used_at` DATETIME NULL,
+            `created_at` DATETIME NOT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `code_hash` (`code_hash`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $r = $this->oauthRefreshTable();
+        $this->db->query("CREATE TABLE IF NOT EXISTS `$r` (
+            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `token_hash` CHAR(64) NOT NULL,
+            `client_id` VARCHAR(80) NOT NULL,
+            `user_id` INT UNSIGNED NOT NULL,
+            `scope` ENUM('read','read_write') NOT NULL DEFAULT 'read',
+            `access_token_id` INT UNSIGNED NULL,
+            `expires_at` DATETIME NOT NULL,
+            `revoked_at` DATETIME NULL,
+            `last_used_at` DATETIME NULL,
+            `created_at` DATETIME NOT NULL,
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `token_hash` (`token_hash`),
+            KEY `access_token_id` (`access_token_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // OAuth access tokens live in mcp_tokens (same auth path as manual
+        // tokens), tagged with kind/client_id.
+        $fields = $this->db->getFieldNames($t);
+        if (!in_array('kind', $fields, true)) {
+            $this->db->query("ALTER TABLE `$t` ADD COLUMN `kind` VARCHAR(20) NOT NULL DEFAULT 'manual'");
+        }
+        if (!in_array('client_id', $fields, true)) {
+            $this->db->query("ALTER TABLE `$t` ADD COLUMN `client_id` VARCHAR(80) NULL");
+        }
         if ($this->getSetting(self::ALLOWLIST_SETTING) === null) {
             $this->saveSetting(self::ALLOWLIST_SETTING, '[]');
         }
     }
 
     public function uninstall() {
+        $this->db->query("DROP TABLE IF EXISTS `" . $this->oauthRefreshTable() . "`");
+        $this->db->query("DROP TABLE IF EXISTS `" . $this->oauthCodesTable() . "`");
+        $this->db->query("DROP TABLE IF EXISTS `" . $this->oauthClientsTable() . "`");
         $this->db->query("DROP TABLE IF EXISTS `" . $this->auditTable() . "`");
         $this->db->query("DROP TABLE IF EXISTS `" . $this->tokensTable() . "`");
         $this->db->table($this->prefix . 'settings')
@@ -113,7 +198,7 @@ class Store {
     // ---- tokens ---------------------------------------------------------
 
     /** Creates a token; returns [id, plaintext] — plaintext shown once. */
-    public function createToken($userId, $name, $scope, $expiresAt = null) {
+    public function createToken($userId, $name, $scope, $expiresAt = null, $kind = 'manual', $clientId = null) {
         $scope = ($scope === 'read_write') ? 'read_write' : 'read';
         $plain = 'rise_mcp_' . bin2hex(random_bytes(24));
         $this->db->table($this->tokensTable())->insert(array(
@@ -122,6 +207,8 @@ class Store {
             'token_hash' => hash('sha256', $plain),
             'scope' => $scope,
             'expires_at' => $expiresAt ?: null,
+            'kind' => $kind === 'oauth' ? 'oauth' : 'manual',
+            'client_id' => $clientId,
             'created_at' => date('Y-m-d H:i:s'),
         ));
         return array((int) $this->db->insertID(), $plain);
@@ -133,6 +220,7 @@ class Store {
             ->select('t.id, t.user_id, t.name, t.scope, t.last_used_at, t.expires_at, t.revoked_at, t.created_at, '
                 . "CONCAT(u.first_name, ' ', u.last_name) AS owner_name, u.email AS owner_email")
             ->join($users . ' u', 'u.id = t.user_id', 'left')
+            ->where('t.kind', 'manual')
             ->orderBy('t.id', 'DESC')->get()->getResult();
     }
 
@@ -258,6 +346,245 @@ class Store {
             }
         }
         return $out;
+    }
+
+    // ---- OAuth ----------------------------------------------------------
+
+    public function userById($userId) {
+        return $this->db->table($this->prefix . 'users')
+            ->where('id', (int) $userId)->get(1)->getRow();
+    }
+
+    /** Null when the user may approve/use MCP, else denial reason. */
+    public function eligibilityErrorForUser($userId) {
+        return OAuth::eligibilityError($this->userById($userId), $this->allowlist());
+    }
+
+    /** Register a DCR client. Returns [clientRow, plaintextSecret|null] or ['error'=>..]. */
+    public function registerClient(array $client, $ip) {
+        $this->ensureInstalled();
+        $since = date('Y-m-d H:i:s', time() - 3600);
+        $row = $this->db->table($this->oauthClientsTable())
+            ->select('COUNT(*) AS c')->where('registered_ip', (string) $ip)
+            ->where('created_at >=', $since)->get()->getRow();
+        if ($row && (int) $row->c >= OAuth::REGISTRATION_LIMIT_PER_HOUR) {
+            return array('error' => 'too_many_requests',
+                'error_description' => 'Client registration rate limit exceeded; try again later');
+        }
+        $secret = null;
+        if ($client['token_endpoint_auth_method'] !== 'none') {
+            $secret = OAuth::newClientSecret();
+        }
+        $clientId = OAuth::newClientId();
+        $this->db->table($this->oauthClientsTable())->insert(array(
+            'client_id' => $clientId,
+            'client_secret_hash' => $secret ? OAuth::hashSecret($secret) : null,
+            'client_name' => $client['client_name'],
+            'redirect_uris' => json_encode($client['redirect_uris']),
+            'grant_types' => implode(' ', $client['grant_types']),
+            'response_types' => implode(' ', $client['response_types']),
+            'token_endpoint_auth_method' => $client['token_endpoint_auth_method'],
+            'registered_ip' => $ip ? substr((string) $ip, 0, 64) : null,
+            'created_at' => date('Y-m-d H:i:s'),
+        ));
+        return array($this->findClient($clientId), $secret);
+    }
+
+    public function findClient($clientId) {
+        $this->ensureInstalled();
+        if (!$clientId) {
+            return null;
+        }
+        return $this->db->table($this->oauthClientsTable())
+            ->where('client_id', (string) $clientId)->get(1)->getRow();
+    }
+
+    /** True when client auth is satisfied (public clients need no secret). */
+    public function verifyClientAuth($client, $presentedSecret) {
+        if (!$client) {
+            return false;
+        }
+        if (empty($client->client_secret_hash)) {
+            return true; // public client; PKCE is the proof
+        }
+        return $presentedSecret
+            && hash_equals($client->client_secret_hash, OAuth::hashSecret($presentedSecret));
+    }
+
+    /** Create a single-use authorization code; returns plaintext. */
+    public function createAuthCode($clientId, $userId, $redirectUri, $scope, $challenge) {
+        $this->ensureInstalled();
+        $plain = OAuth::newAuthCode();
+        $this->db->table($this->oauthCodesTable())->insert(array(
+            'code_hash' => OAuth::hashSecret($plain),
+            'client_id' => (string) $clientId,
+            'user_id' => (int) $userId,
+            'redirect_uri' => (string) $redirectUri,
+            'scope' => $scope === 'read_write' ? 'read_write' : 'read',
+            'code_challenge' => (string) $challenge,
+            'expires_at' => date('Y-m-d H:i:s', time() + OAuth::AUTH_CODE_TTL),
+            'created_at' => date('Y-m-d H:i:s'),
+        ));
+        return $plain;
+    }
+
+    /**
+     * Redeem an authorization code. Returns the code row on success
+     * (already marked used), or ['error'=>..,'error_description'=>..].
+     */
+    public function redeemAuthCode($plain, $clientId, $redirectUri, $verifier) {
+        $this->ensureInstalled();
+        $invalid = array('error' => 'invalid_grant',
+            'error_description' => 'Authorization code is invalid, expired or already used');
+        if (!$plain) {
+            return $invalid;
+        }
+        $code = $this->db->table($this->oauthCodesTable())
+            ->where('code_hash', OAuth::hashSecret($plain))->get(1)->getRow();
+        if (!$code || !empty($code->used_at) || OAuth::isExpired($code->expires_at)) {
+            return $invalid;
+        }
+        if ($code->client_id !== (string) $clientId) {
+            return $invalid;
+        }
+        if ($redirectUri !== null && $redirectUri !== '' && $code->redirect_uri !== (string) $redirectUri) {
+            return $invalid;
+        }
+        if (!OAuth::pkceVerify($verifier, $code->code_challenge)) {
+            return array('error' => 'invalid_grant',
+                'error_description' => 'PKCE code_verifier does not match code_challenge');
+        }
+        // Atomic single-use claim.
+        $this->db->table($this->oauthCodesTable())
+            ->where('id', (int) $code->id)->where('used_at IS NULL')
+            ->update(array('used_at' => date('Y-m-d H:i:s')));
+        if ($this->db->affectedRows() !== 1) {
+            return $invalid;
+        }
+        $error = $this->eligibilityErrorForUser($code->user_id);
+        if ($error) {
+            return array('error' => 'invalid_grant', 'error_description' => $error);
+        }
+        return $code;
+    }
+
+    /** Issue access+refresh pair. Returns token response fields. */
+    public function issueOAuthTokens($client, $userId, $scope) {
+        $this->ensureInstalled();
+        $scope = $scope === 'read_write' ? 'read_write' : 'read';
+        list($accessId, $accessPlain) = $this->createToken(
+            $userId, $client->client_name, $scope,
+            date('Y-m-d H:i:s', time() + OAuth::ACCESS_TOKEN_TTL),
+            'oauth', $client->client_id
+        );
+        $refreshPlain = OAuth::newRefreshToken();
+        $this->db->table($this->oauthRefreshTable())->insert(array(
+            'token_hash' => OAuth::hashSecret($refreshPlain),
+            'client_id' => (string) $client->client_id,
+            'user_id' => (int) $userId,
+            'scope' => $scope,
+            'access_token_id' => $accessId,
+            'expires_at' => date('Y-m-d H:i:s', time() + OAuth::REFRESH_TOKEN_TTL),
+            'created_at' => date('Y-m-d H:i:s'),
+        ));
+        $this->db->table($this->oauthClientsTable())
+            ->where('client_id', (string) $client->client_id)
+            ->update(array('last_used_at' => date('Y-m-d H:i:s')));
+        return array(
+            'access_token' => $accessPlain,
+            'token_type' => 'Bearer',
+            'expires_in' => OAuth::ACCESS_TOKEN_TTL,
+            'refresh_token' => $refreshPlain,
+            'scope' => $scope,
+        );
+    }
+
+    /** Refresh grant with rotation: old refresh and access tokens die. */
+    public function refreshOAuthTokens($refreshPlain, $client) {
+        $this->ensureInstalled();
+        $invalid = array('error' => 'invalid_grant',
+            'error_description' => 'Refresh token is invalid, expired or revoked');
+        if (!$refreshPlain || !$client) {
+            return $invalid;
+        }
+        $row = $this->db->table($this->oauthRefreshTable())
+            ->where('token_hash', OAuth::hashSecret($refreshPlain))->get(1)->getRow();
+        if (!$row || !empty($row->revoked_at) || OAuth::isExpired($row->expires_at)) {
+            return $invalid;
+        }
+        if ($row->client_id !== (string) $client->client_id) {
+            return $invalid;
+        }
+        $error = $this->eligibilityErrorForUser($row->user_id);
+        if ($error) {
+            return array('error' => 'invalid_grant', 'error_description' => $error);
+        }
+        $this->db->table($this->oauthRefreshTable())
+            ->where('id', (int) $row->id)->where('revoked_at IS NULL')
+            ->update(array('revoked_at' => date('Y-m-d H:i:s'),
+                'last_used_at' => date('Y-m-d H:i:s')));
+        if ($this->db->affectedRows() !== 1) {
+            return $invalid;
+        }
+        if ($row->access_token_id) {
+            $this->revokeToken((int) $row->access_token_id);
+        }
+        return $this->issueOAuthTokens($client, $row->user_id, $row->scope);
+    }
+
+    /** RFC 7009 revocation for an access or refresh token. Always succeeds. */
+    public function revokeOAuthToken($plain) {
+        $this->ensureInstalled();
+        if (!$plain) {
+            return;
+        }
+        $hash = OAuth::hashSecret($plain);
+        $access = $this->db->table($this->tokensTable())
+            ->where('token_hash', $hash)->get(1)->getRow();
+        if ($access) {
+            $this->revokeToken((int) $access->id);
+            $this->db->table($this->oauthRefreshTable())
+                ->where('access_token_id', (int) $access->id)
+                ->where('revoked_at IS NULL')
+                ->update(array('revoked_at' => date('Y-m-d H:i:s')));
+            return;
+        }
+        $refresh = $this->db->table($this->oauthRefreshTable())
+            ->where('token_hash', $hash)->get(1)->getRow();
+        if ($refresh) {
+            $this->db->table($this->oauthRefreshTable())
+                ->where('id', (int) $refresh->id)->where('revoked_at IS NULL')
+                ->update(array('revoked_at' => date('Y-m-d H:i:s')));
+            if ($refresh->access_token_id) {
+                $this->revokeToken((int) $refresh->access_token_id);
+            }
+        }
+    }
+
+    /** Connected OAuth apps for the settings page (live access tokens). */
+    public function connectedApps() {
+        $this->ensureInstalled();
+        $users = $this->prefix . 'users';
+        $clients = $this->oauthClientsTable();
+        return $this->db->table($this->tokensTable() . ' t')
+            ->select('t.id, t.user_id, t.name, t.scope, t.client_id, t.last_used_at, '
+                . 't.expires_at, t.revoked_at, t.created_at, '
+                . "CONCAT(u.first_name, ' ', u.last_name) AS owner_name, u.email AS owner_email, "
+                . 'c.client_name AS oauth_client_name')
+            ->join($users . ' u', 'u.id = t.user_id', 'left')
+            ->join($clients . ' c', 'c.client_id = t.client_id', 'left')
+            ->where('t.kind', 'oauth')
+            ->orderBy('t.id', 'DESC')->get()->getResult();
+    }
+
+    /** Disconnect an app: revoke its access token and linked refresh tokens. */
+    public function disconnectApp($tokenId) {
+        $this->ensureInstalled();
+        $this->revokeToken((int) $tokenId);
+        $this->db->table($this->oauthRefreshTable())
+            ->where('access_token_id', (int) $tokenId)
+            ->where('revoked_at IS NULL')
+            ->update(array('revoked_at' => date('Y-m-d H:i:s')));
     }
 
     public function admins() {
