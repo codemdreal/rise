@@ -29,6 +29,13 @@ rsync -a --delete \
     --exclude '/app/Config/activated_plugins.json' \
     "$SRC"/ "$DST"/
 
+# Sync plugins shipped in the image (overwrite same-name, keep plugins
+# installed through the UI that are not in the image).
+if [ -d "$SRC/plugins" ]; then
+    mkdir -p "$DST/plugins"
+    rsync -a "$SRC/plugins"/ "$DST/plugins"/
+fi
+
 # First boot on an empty volume: seed the preserved paths from the image.
 [ -d "$DST/writable" ] || cp -a "$SRC/writable" "$DST/writable"
 [ -d "$DST/files" ] || cp -a "$SRC/files" "$DST/files"
