@@ -3,7 +3,7 @@
 Plugin Name: Social Login
 Plugin URL: https://intern.digi5.net/social_login_settings
 Description: Login with Google and Login with Facebook on the sign-in page (OAuth2 authorization code flow). Only existing active accounts with a matching verified email are signed in, unless the admin enables auto-creating new users. Admin settings under Settings > Plugins > Social Login.
-Version: 1.0.0
+Version: 1.1.0
 Requires at least: 3.0
 Author: DIGI5 LTD
 Author URL: https://digi5.net
@@ -85,3 +85,46 @@ app_hooks()->add_action('app_hook_signin_extension', function () {
     }
     echo '</div>';
 });
+
+// Second-step gate: after invitation signup / password signin, a user with
+// no connected Google/Facebook account is sent to /social_login/connect
+// before reaching the app. Runs in Security_Controller's constructor via
+// app_hook_before_app_access, so it covers the dashboard redirect after
+// signup+signin without any core change. Exempt: the connect flow itself,
+// social login/settings (admin must always reach settings to turn this
+// off), sign-out, non-GET and AJAX requests (never break API calls).
+app_hooks()->add_action('app_hook_before_app_access', function ($data) {
+    try {
+        $userId = isset($data['login_user_id']) ? (int) $data['login_user_id'] : 0;
+        if (!$userId || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+            return;
+        }
+        if (!empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
+            return; // AJAX
+        }
+        $uri = function_exists('uri_string') ? trim((string) uri_string(), '/') : '';
+        foreach (array('social_login', 'social_login_settings', 'signin/sign_out', 'sign_out') as $exempt) {
+            if ($uri === $exempt || strpos($uri, $exempt . '/') === 0) {
+                return;
+            }
+        }
+        $store = new \SocialLogin\Libraries\Store();
+        if (!\SocialLogin\Libraries\SocialAuth::needsConnect(
+            $store->requireConnect(), $store->readyProviders(), $store->linkedProviders($userId)
+        )) {
+            return;
+        }
+        header('Location: ' . get_uri('social_login/connect'));
+        exit;
+    } catch (\Throwable $e) {
+        return; // never lock the app out on a storage problem
+    }
+});
+
+// "Connected accounts" link in My preferences (staff + client contacts).
+foreach (array('app_hook_team_members_my_preferences_extension', 'app_hook_clients_my_preferences_extension') as $hook) {
+    app_hooks()->add_action($hook, function () {
+        echo '<div style="margin-top:14px"><a href="' . htmlspecialchars(get_uri('social_login/connect'), ENT_QUOTES, 'UTF-8')
+            . '">' . htmlspecialchars(app_lang('connect_your_account') !== 'default_lang.connect_your_account' ? app_lang('connect_your_account') : 'Connect your account (Google / Facebook)', ENT_QUOTES, 'UTF-8') . '</a></div>';
+    });
+}
