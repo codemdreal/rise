@@ -1,6 +1,6 @@
 # RISE (CodeIgniter 4) — Dokploy / Docker image
 # PHP 8.2 + Apache, app served from the repository root (index.php lives there).
-FROM php:8.2-apache
+FROM php:8.2-apache-bookworm
 
 # System libraries needed to build the PHP extensions RISE requires
 # (installer checks: mbstring, intl, json, mysqlnd/mysqli, xml, gd;
