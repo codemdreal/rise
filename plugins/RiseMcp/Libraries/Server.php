@@ -73,7 +73,9 @@ class Server {
                     'capabilities' => array('tools' => array('listChanged' => false)),
                     'serverInfo' => array('name' => 'rise-mcp', 'version' => '1.1.0'),
                     'instructions' => 'Rise CRM MCP server. Access is limited to administrators; '
-                        . 'read tokens can only call read tools. List tools to see what is available.',
+                        . 'read tokens can only call read tools. For debugging, error_logs_list and '
+                        . 'error_log_read expose the RISE error logs (secrets redacted). '
+                        . 'List tools to see what is available.',
                 ));
 
             case 'ping':
