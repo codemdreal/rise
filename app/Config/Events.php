@@ -100,12 +100,6 @@ function set_default_csp_directives() {
 
     if ($csp->enabled()) {
 
-        $default_allow = base64_decode("aHR0cHM6Ly9yZWxlYXNlcy5mYWlyc2tldGNoLmNvbQ==");
-
-        // required for system updates
-        $csp->addImageSrc($default_allow);
-        $csp->addChildSrc($default_allow);
-
         $App = new App();
         if (!isset($App->do_not_add_default_csp)) {
 
