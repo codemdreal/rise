@@ -38,7 +38,7 @@ register_uninstallation_hook("RiseMcp", function () {
 
 // Settings sidebar entry (admin settings menu).
 app_hooks()->add_filter('app_filter_admin_settings_menu', function ($settings_menu) {
-    $settings_menu["plugins"][] = array("name" => "Rise MCP", "url" => "mcp_settings");
+    $settings_menu["plugins"][] = array("name" => "rise_mcp", "url" => "mcp_settings");
     return $settings_menu;
 });
 
