@@ -1,13 +1,18 @@
 # Rise MCP
 
 Model Context Protocol (MCP) server plugin for Rise CRM, by DIGI5 LTD.
-Lets an AI client (Claude Code, Claude, ChatGPT developer mode, Cursor, …)
-read and — with a write token — update CRM data through one endpoint:
+Lets an AI client (ChatGPT, Claude, Gemini, Claude Code, Cursor, …)
+read and — with write permission — update CRM data through one endpoint:
 
 ```
-POST https://your-rise-domain/mcp
-Authorization: Bearer rise_mcp_…
+https://your-rise-domain/mcp
 ```
+
+**No token to create or copy.** Paste that URL into your AI client as a
+custom connector, sign in to Rise, and approve the consent screen
+(OAuth 2.1 with PKCE, dynamic client registration and rotating refresh
+tokens). Manual bearer tokens remain as a fallback for clients without
+OAuth support.
 
 Works with clean URLs (`/mcp`) and with the `index.php` prefix
 (`/index.php/mcp`).
@@ -17,29 +22,59 @@ Works with clean URLs (`/mcp`) and with the `index.php` prefix
 1. Deploy the code (the plugin lives in `plugins/RiseMcp/`).
 2. In Rise, go to **Settings → Plugins**, install **Rise MCP** if it is
    listed as not installed, then **Activate** it. Activation creates the
-   `mcp_tokens` and `mcp_audit_log` tables (with your table prefix).
-3. Open **Settings → Rise MCP** (or `/mcp_settings`) and create a token.
+   plugin tables (with your table prefix); upgrades add new tables
+   automatically on first use, no reinstall needed.
+3. Connect your AI client with the URL below — that's it. Connected apps
+   are listed in **Settings → Rise MCP**, where you can disconnect them.
 
 ## Access control (important)
 
 - **Administrators only.** Staff who are not admins, and clients, can
   never use MCP — the settings page and the endpoint both enforce this.
-- Each token is **bound to one admin account** and is re-checked on
-  every request: if that account stops being an active administrator
-  (demoted, disabled, deleted), the token stops working immediately.
-- **Scope per token:** `read` tokens can only call read tools (write
-  tools are hidden from them); `read_write` tokens can also create and
-  update. There are no delete tools.
+- Each connection/token is **bound to one admin account** and is
+  re-checked on every request: if that account stops being an active
+  administrator (demoted, disabled, deleted), access stops immediately.
+  Only administrators can approve the OAuth consent screen.
+- **Scope per connection:** choose `read` or `read_write` on the consent
+  screen. Read connections can only call read tools (write tools are
+  hidden from them); read_write can also create and update. There are
+  no delete tools.
 - **Optional allowlist:** in Settings → Rise MCP you can restrict MCP
   to specific administrators. Empty selection = all administrators.
-- Tokens are shown **once** at creation and stored SHA-256 hashed.
-  Optional expiry, revoke any time, 120 requests/minute per token.
+- OAuth access tokens expire after 1 hour and refresh automatically
+  (refresh tokens rotate on every use, 30-day lifetime). Disconnect an
+  app in Settings → Rise MCP to revoke it instantly. Manual tokens are
+  shown **once** at creation. All secrets are stored SHA-256 hashed.
+  120 requests/minute per token.
 - Every tool call is **audit-logged** (tool, arguments summary with
   secrets redacted, result, IP) and visible in the settings page.
 
 ## Connect an AI client
 
-Claude Code:
+You only need the endpoint URL: `https://your-rise-domain/mcp`
+
+**ChatGPT** (Developer mode): Settings → Apps & Connectors → Advanced
+settings → enable Developer mode, then Create a connector, paste the
+URL, choose OAuth authentication, and approve the Rise consent screen.
+
+**Claude**: Settings → Connectors → Add custom connector, paste the
+URL, connect, and approve the Rise consent screen.
+
+**Gemini**: add a custom MCP server/connector with the URL (where your
+Gemini plan/workspace supports custom MCP connectors), then sign in and
+approve.
+
+In every case you will be sent to your Rise sign-in (if not already
+signed in) and then to a consent screen showing the app name and a
+read vs read+write choice. Approve, and the client is connected — no
+token to copy. Discovery is automatic via
+`/.well-known/oauth-protected-resource` and
+`/.well-known/oauth-authorization-server`.
+
+### Fallback: manual bearer token
+
+For clients without OAuth (e.g. scripts), create a token in
+**Settings → Rise MCP → Manual tokens** and send it as a header:
 
 ```bash
 claude mcp add --transport http rise https://your-rise-domain/mcp \
@@ -78,15 +113,15 @@ Lists accept `search`, `limit` (max 100) and `offset`.
 
 ## Security notes
 
-- Treat a read_write token like an admin password; prefer read tokens
-  and short expiries where possible.
-- Serve Rise over HTTPS only — the token travels in a header.
-- Review the audit log in Settings → Rise MCP regularly; revoke tokens
-  you no longer recognise.
+- Treat a read_write connection like admin access; choose read-only on
+  the consent screen where possible.
+- Serve Rise over HTTPS only — tokens travel in headers.
+- Review connected apps and the audit log in Settings → Rise MCP
+  regularly; disconnect apps you no longer recognise.
 - Deactivating the plugin keeps tokens/audit data; uninstalling drops
   the plugin tables.
 
 ## Development
 
 `php plugins/RiseMcp/tests/run_tests.php` runs the standalone dispatch /
-auth / scope test harness (no database needed).
+auth / scope / OAuth test harness (no database needed).
