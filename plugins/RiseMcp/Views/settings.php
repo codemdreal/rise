@@ -35,6 +35,7 @@ $mcpUrl = rtrim(base_url(), '/') . '/mcp';
 <div class="wrap">
   <h1>Rise MCP</h1>
   <p class="sub">Model Context Protocol endpoint: <code><?php echo $esc($mcpUrl); ?></code> — administrators only.
+  Paste this URL into ChatGPT, Claude or Gemini as a custom connector, sign in and approve — no token needed.
   <a href="<?php echo $esc(get_uri('dashboard')); ?>">Back to dashboard</a></p>
 
   <?php if (!empty($message)) { ?><div class="msg"><?php echo $esc($message); ?></div><?php } ?>
@@ -47,8 +48,41 @@ $mcpUrl = rtrim(base_url(), '/') . '/mcp';
   </div>
   <?php } ?>
 
+
   <div class="card">
-    <h2>Create token</h2>
+    <h2>Connected apps (OAuth)</h2>
+    <p class="sub">AI clients connected by approving the consent screen. Disconnecting revokes access immediately.</p>
+    <table>
+      <tr><th>App</th><th>Connected by</th><th>Scope</th><th>Connected</th><th>Last used</th><th>Status</th><th></th></tr>
+      <?php foreach ($apps as $app) { ?>
+      <?php $expired = !empty($app->expires_at) && strtotime($app->expires_at) < time(); ?>
+      <tr>
+        <td><?php echo $esc($app->oauth_client_name ?: $app->name); ?></td>
+        <td><?php echo $esc(trim($app->owner_name)); ?><br><span style="color:#5f6368"><?php echo $esc($app->owner_email); ?></span></td>
+        <td><span class="badge<?php echo $app->scope === 'read_write' ? ' write' : ''; ?>"><?php echo $esc($app->scope); ?></span></td>
+        <td><?php echo $esc($app->created_at); ?></td>
+        <td><?php echo $esc($app->last_used_at ?: '—'); ?></td>
+        <td><?php echo !empty($app->revoked_at) ? '<span class="badge revoked">disconnected</span>'
+            : ($expired ? '<span class="badge">access expired (refreshes automatically)</span>' : '<span class="badge">active</span>'); ?></td>
+        <td>
+          <?php if (empty($app->revoked_at)) { ?>
+          <form method="post" action="<?php echo $esc(get_uri('mcp_settings/disconnect_app')); ?>" onsubmit="return confirm('Disconnect this app?')">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="token_id" value="<?php echo (int) $app->id; ?>">
+            <button type="submit" class="danger small">Disconnect</button>
+          </form>
+          <?php } ?>
+        </td>
+      </tr>
+      <?php } ?>
+      <?php if (!$apps) { ?><tr><td colspan="7">No apps connected yet. Paste the endpoint URL above into your AI client to connect.</td></tr><?php } ?>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Manual tokens (fallback)</h2>
+    <p class="sub">Only needed for clients without OAuth support. Prefer connecting by URL above.</p>
+    <h2 style="font-size:14px">Create token</h2>
     <form method="post" action="<?php echo $esc(get_uri('mcp_settings/create_token')); ?>" class="row">
       <?php echo csrf_field(); ?>
       <input type="text" name="name" placeholder="Token name (e.g. Claude Code)" required>
@@ -68,7 +102,7 @@ $mcpUrl = rtrim(base_url(), '/') . '/mcp';
   </div>
 
   <div class="card">
-    <h2>Tokens</h2>
+    <h2>Manual tokens</h2>
     <table>
       <tr><th>Name</th><th>Owner</th><th>Scope</th><th>Created</th><th>Last used</th><th>Expires</th><th></th></tr>
       <?php foreach ($tokens as $t) { ?>
