@@ -64,5 +64,28 @@ check('split name', SocialAuth::splitName('Md Real', 'x@y.com') === array('Md', 
 check('split single', SocialAuth::splitName('Madonna', 'x@y.com') === array('Madonna', ''));
 check('split fallback email', SocialAuth::splitName('', 'john@y.com') === array('John', ''));
 
+// Email match (connect flow)
+check('emails match exact', SocialAuth::emailsMatch('a@digi5.net', 'a@digi5.net'));
+check('emails match case-insensitive', SocialAuth::emailsMatch('User@Gmail.com', 'user@gmail.com'));
+check('emails mismatch refused', !SocialAuth::emailsMatch('other@gmail.com', 'user@gmail.com'));
+check('emails invalid refused', !SocialAuth::emailsMatch('nope', 'user@gmail.com'));
+check('emails empty refused', !SocialAuth::emailsMatch('', ''));
+
+// Link lookup precedence
+check('linked wins over email', SocialAuth::resolveLoginUser(7, array(9)) === 7);
+check('linked wins over ambiguous email', SocialAuth::resolveLoginUser(7, array(9, 10)) === 7);
+check('email single', SocialAuth::resolveLoginUser(null, array(9)) === 9);
+check('email ambiguous refused', SocialAuth::resolveLoginUser(null, array(9, 10)) === 0);
+check('email none', SocialAuth::resolveLoginUser(null, array()) === null);
+check('email dupes deduped', SocialAuth::resolveLoginUser(null, array(9, 9)) === 9);
+
+// Require-connect gate logic
+check('gate on, ready, no link', SocialAuth::needsConnect(true, array('google'), array()));
+check('gate on, ready, linked ready', !SocialAuth::needsConnect(true, array('google'), array('google')));
+check('gate on, linked other only', SocialAuth::needsConnect(true, array('google'), array('facebook')));
+check('gate off never', !SocialAuth::needsConnect(false, array('google'), array()));
+check('gate no ready provider', !SocialAuth::needsConnect(true, array(), array()));
+check('gate either provider satisfies', !SocialAuth::needsConnect(true, array('google', 'facebook'), array('facebook')));
+
 echo "$pass passed, $fail failed\n";
 exit($fail ? 1 : 0);
