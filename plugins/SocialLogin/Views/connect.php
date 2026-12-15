@@ -9,42 +9,72 @@ $googleIcon = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true
 $facebookIcon = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffffff" d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2-.1-2 0-3.4 1.2-3.4 3.5V11H8.5v3H11v7h2.5z"/></svg>';
 $checkIcon = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#137333" d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
 ?>
+
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?php echo $esc($lang('connect_your_account', 'Connect your account')); ?></title>
-<style>
-body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#f4f5f7;color:#1c1e21;margin:0;padding:24px}
-.wrap{max-width:520px;margin:40px auto}
-.card{background:#fff;border:1px solid #dde1e6;border-radius:10px;padding:26px}
-h1{font-size:21px;margin:0 0 8px}.sub{color:#5f6368;font-size:14px;margin:0 0 20px;line-height:1.5}
-.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;box-sizing:border-box;padding:12px 16px;margin-bottom:12px;border-radius:6px;font-size:15px;font-weight:500;text-decoration:none}
-.google{background:#fff;color:#1f1f1f;border:1px solid #dadce0}
-.facebook{background:#1877f2;color:#fff;border:1px solid #1877f2}
-.connected{display:flex;align-items:center;gap:10px;padding:12px 16px;margin-bottom:12px;border:1px solid #a3d9b1;background:#e6f4ea;border-radius:6px;font-size:14px;color:#14532d}
-.continue{display:block;text-align:center;background:#1a56db;color:#fff;padding:12px 16px;border-radius:6px;font-size:15px;font-weight:600;text-decoration:none;margin-top:8px}
-.skip{display:block;text-align:center;color:#5f6368;font-size:14px;margin-top:14px}
-.err{background:#fce8e6;border:1px solid #f2b8b5;color:#7a1f1a;padding:12px 14px;border-radius:8px;margin-bottom:16px;font-size:14px;line-height:1.5}
-.msg{background:#e6f4ea;border:1px solid #a3d9b1;color:#14532d;padding:12px 14px;border-radius:8px;margin-bottom:16px;font-size:14px}
-</style></head><body><div class="wrap"><div class="card">
-<h1><?php echo $esc($lang('connect_your_account', 'Connect your account')); ?></h1>
-<p class="sub"><?php echo $esc($lang('connect_account_hint', 'One last step: connect your Google or Facebook account so you can sign in with one click next time. The email must match your account email')); ?>
-<strong><?php echo $esc($user->email); ?></strong>.</p>
-<?php if (!empty($error)) { ?><div class="err"><?php echo $esc($error); ?></div><?php } ?>
-<?php if (!empty($message)) { ?><div class="msg"><?php echo $esc($message); ?></div><?php } ?>
-<?php if (!$ready) { ?>
-<p class="sub"><?php echo $esc($lang('no_social_login_enabled', 'No social login is enabled right now.')); ?></p>
-<?php } ?>
-<?php foreach (array('google' => $googleIcon, 'facebook' => $facebookIcon) as $p => $icon) {
-    if (!in_array($p, $ready, true)) { continue; }
-    if (isset($links[$p])) { ?>
-<div class="connected"><?php echo $checkIcon; ?><span><strong><?php echo ucfirst($p); ?></strong> <?php echo $esc($lang('social_connected', 'social_connected')); ?> — <?php echo $esc($links[$p]->email); ?></span></div>
-<?php } else { ?>
-<a class="btn <?php echo $p; ?>" href="<?php echo $esc(get_uri('social_login/connect/' . $p)); ?>"><?php echo $icon; ?><?php echo $esc($lang('connect_with', 'Connect with')); ?> <?php echo ucfirst($p); ?></a>
-<?php } } ?>
-<?php if ($can_continue) { ?>
-<a class="continue" href="<?php echo $esc(get_uri('dashboard/view')); ?>"><?php echo $esc($lang('continue_to_dashboard', 'Continue to dashboard')); ?></a>
-<?php } elseif (!$require) { ?>
-<a class="skip" href="<?php echo $esc(get_uri('dashboard/view')); ?>"><?php echo $esc($lang('skip_for_now', 'Skip for now')); ?></a>
-<?php } ?>
-</div></div></body></html>
+<html lang="en">
+
+<head>
+    <?php echo view('includes/head'); ?>
+</head>
+
+<body class="public-view signin-page">
+    <div class="scrollable-page">
+        <div class="form-signin">
+            <div class="card bg-white mb15">
+                <div class="card-header text-center">
+                    <?php if (get_setting("show_logo_in_signin_page") === "yes") { ?>
+                        <img class="p20 mw100p" src="<?php echo get_logo_url(); ?>" />
+                    <?php } else { ?>
+                        <h2><?php echo $esc($lang('connect_your_account', 'Connect your account')); ?></h2>
+                    <?php } ?>
+                </div>
+                <div class="card-body p30 rounded-bottom">
+                    <h4 class="text-center"><?php echo $esc($lang('connect_your_account', 'Connect your account')); ?></h4>
+                    <p class="text-muted text-center"><?php echo $esc($lang('connect_account_hint', 'One last step: connect your Google or Facebook account so you can sign in with one click next time. The email must match your account email')); ?>
+                    <strong><?php echo $esc($user->email); ?></strong>.</p>
+
+                    <?php if (!empty($error)) { ?>
+                        <div class="alert alert-danger" role="alert">
+                            <i data-feather="alert-circle" class="icon-16"></i>
+                            <?php echo $esc($error); ?>
+                        </div>
+                    <?php } ?>
+                    <?php if (!empty($message)) { ?>
+                        <div class="alert alert-success" role="alert">
+                            <i data-feather="check-circle" class="icon-16"></i>
+                            <?php echo $esc($message); ?>
+                        </div>
+                    <?php } ?>
+                    <?php if (!$ready) { ?>
+                        <p class="text-muted text-center"><?php echo $esc($lang('no_social_login_enabled', 'No social login is enabled right now.')); ?></p>
+                    <?php } ?>
+
+                    <?php foreach (array('google' => $googleIcon, 'facebook' => $facebookIcon) as $p => $icon) {
+                        if (!in_array($p, $ready, true)) { continue; }
+                        if (isset($links[$p])) { ?>
+                            <div class="alert alert-success d-flex align-items-center" role="alert">
+                                <?php echo $checkIcon; ?>
+                                <span class="ml10"><strong><?php echo ucfirst($p); ?></strong> <?php echo $esc($lang('social_connected', 'social_connected')); ?> — <?php echo $esc($links[$p]->email); ?></span>
+                            </div>
+                        <?php } else { ?>
+                            <div class="form-group">
+                                <a class="w-100 btn btn-lg <?php echo $p === 'facebook' ? 'btn-primary' : 'btn-default'; ?> d-flex align-items-center justify-content-center" href="<?php echo $esc(get_uri('social_login/connect/' . $p)); ?>">
+                                    <?php echo $icon; ?><span class="ml10"><?php echo $esc($lang('connect_with', 'Connect with')); ?> <?php echo ucfirst($p); ?></span>
+                                </a>
+                            </div>
+                        <?php } } ?>
+
+                    <?php if ($can_continue) { ?>
+                        <a class="w-100 btn btn-lg btn-primary" href="<?php echo $esc(get_uri('dashboard/view')); ?>"><?php echo $esc($lang('continue_to_dashboard', 'Continue to dashboard')); ?></a>
+                    <?php } elseif (!$require) { ?>
+                        <div class="mt20 text-center"><?php echo anchor(get_uri('dashboard/view'), $esc($lang('skip_for_now', 'Skip for now'))); ?></div>
+                    <?php } ?>
+                </div>
+            </div>
+        </div>
+
+        <?php echo view("includes/footer"); ?>
+    </div>
+</body>
+
+</html>
