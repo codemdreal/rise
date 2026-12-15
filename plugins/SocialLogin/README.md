@@ -60,3 +60,16 @@ Uninstalling the plugin drops both tables.
 - The email on the Google/Facebook account must match the RISE
   account email exactly.
 - Tests: `php plugins/SocialLogin/tests/run_tests.php`
+
+## Connect step (second step after signup/signin)
+
+After joining by invitation or signing in with a password, a user with no
+connected Google/Facebook account is sent to `/social_login/connect` before
+the dashboard (gate via `app_hook_before_app_access`; AJAX, non-GET, the
+connect flow, settings and sign-out are exempt). The connected provider
+email must match the account email — a mismatch is refused naming both
+emails. Once connected, future social login matches the linked provider
+account first, then email. Admin toggle: Settings → Social Login →
+"Require connecting Google/Facebook before the dashboard" (default on;
+off shows "Skip for now"). Connected accounts can also be managed from
+My preferences → Connect your account.
