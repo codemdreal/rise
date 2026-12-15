@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libonig-dev \
         libc-client-dev \
         libkrb5-dev \
+        rsync \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-configure imap --with-kerberos --with-imap-ssl \
     && docker-php-ext-install -j"$(nproc)" \
@@ -55,15 +56,21 @@ RUN printf '%s\n' \
         > /usr/local/etc/php/conf.d/rise.ini
 
 WORKDIR /var/www/html
-COPY . /var/www/html
+# Code ships in /usr/src/rise; the entrypoint syncs it into the persistent
+# docroot volume on every start (preserving uploads, config and plugins),
+# so redeploys actually update the running code.
+COPY . /usr/src/rise
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 # The web installer writes to app/Config/Database.php, app/Config/App.php,
 # app/Config/Rise.php and index.php, and the app writes to writable/ and
 # files/ — so the whole docroot must be writable by Apache.
-RUN chown -R www-data:www-data /var/www/html \
-    && find /var/www/html -type d -exec chmod 755 {} + \
-    && find /var/www/html -type f -exec chmod 644 {} + \
-    && chmod -R 775 /var/www/html/writable /var/www/html/files
+RUN chown -R www-data:www-data /usr/src/rise \
+    && find /usr/src/rise -type d -exec chmod 755 {} + \
+    && find /usr/src/rise -type f -exec chmod 644 {} + \
+    && chmod -R 775 /usr/src/rise/writable /usr/src/rise/files
 
 EXPOSE 80
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["apache2-foreground"]
