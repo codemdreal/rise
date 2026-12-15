@@ -1,102 +1,175 @@
 <?php
-/** Social Login settings (admin only). Flat solid colours, compact. */
+/** Social Login settings (admin only) — native RISE settings layout. */
 $esc = function ($v) { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); };
 $s = $settings;
 $csrf = function_exists('csrf_field') ? csrf_field() : '';
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Social Login Settings</title>
-<style>
-  body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#f4f5f7;color:#1c1e21;margin:0;padding:24px}
-  .wrap{max-width:860px;margin:0 auto}
-  h1{font-size:22px;margin:0 0 4px} h2{font-size:16px;margin:0 0 12px}
-  .sub{color:#5f6368;margin:0 0 20px;font-size:14px}
-  .card{background:#fff;border:1px solid #dde1e6;border-radius:10px;padding:18px;margin-bottom:18px}
-  label{display:block;font-size:13px;color:#374151;margin:12px 0 4px}
-  label.inline{display:flex;align-items:center;gap:8px;font-size:14px;color:#1c1e21}
-  input[type=text],input[type=password],select,textarea{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #c9ced6;border-radius:6px;font-size:14px}
-  button{background:#1a56db;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:14px;cursor:pointer}
-  .msg{background:#e6f4ea;border:1px solid #a3d9b1;color:#14532d;padding:10px 14px;border-radius:8px;margin-bottom:16px;font-size:14px}
-  code{background:#eceef1;padding:2px 6px;border-radius:4px;font-size:12px;word-break:break-all}
-  .hint{font-size:12px;color:#5f6368;margin-top:4px}
-  ol{font-size:13px;color:#374151;padding-left:20px;margin:8px 0}
-  a{color:#1a56db}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <h1>Social Login</h1>
-  <p class="sub">Login with Google and Facebook on the sign-in page. Only existing active accounts
-  with a matching verified email are signed in, unless you enable new users below.
-  <a href="<?php echo $esc(get_uri('dashboard')); ?>">Back to dashboard</a></p>
+<div id="page-content" class="page-wrapper clearfix">
+    <div class="row">
+        <div class="col-sm-3 col-lg-2">
+            <?php
+            $tab_view['active_tab'] = "social_login";
+            echo view("settings/tabs", $tab_view);
+            ?>
+        </div>
 
-  <?php if (!empty($message)) { ?><div class="msg"><?php echo $esc($message); ?></div><?php } ?>
+        <div class="col-sm-9 col-lg-10">
+            <?php if (!empty($message)) { ?>
+                <div class="alert alert-success" role="alert"><?php echo $esc($message); ?></div>
+            <?php } ?>
 
-  <form method="post" action="<?php echo $esc(get_uri('social_login_settings/save')); ?>">
-    <?php echo $csrf; ?>
+            <form method="post" action="<?php echo $esc(get_uri('social_login_settings/save')); ?>" class="general-form dashed-row" role="form">
+                <?php echo $csrf; ?>
 
-    <div class="card">
-      <h2>Google</h2>
-      <label class="inline"><input type="checkbox" name="google_enabled" value="1" <?php echo $s['google_enabled'] === '1' ? 'checked' : ''; ?>> Enable Login with Google</label>
-      <label>Client ID</label>
-      <input type="text" name="google_client_id" value="<?php echo $esc($s['google_client_id']); ?>" autocomplete="off">
-      <label>Client Secret <?php if ($google_secret_masked !== '') { ?><span class="hint">(saved: <?php echo $esc($google_secret_masked); ?> — leave blank to keep)</span><?php } ?></label>
-      <input type="password" name="google_client_secret" value="" autocomplete="new-password" placeholder="<?php echo $google_secret_masked !== '' ? 'Leave blank to keep saved secret' : 'Paste client secret'; ?>">
-      <?php if ($google_secret_masked !== '') { ?><label class="inline"><input type="checkbox" name="google_clear_secret" value="1"> Remove saved Google secret</label><?php } ?>
-      <label>Authorized redirect URI (paste into Google Cloud Console)</label>
-      <code><?php echo $esc($google_redirect_uri); ?></code>
-      <ol>
-        <li>Google Cloud Console → APIs &amp; Services → Credentials → Create OAuth client ID (Web application).</li>
-        <li>Add the redirect URI above under "Authorized redirect URIs".</li>
-        <li>Configure the OAuth consent screen (External, app name, your email), then copy Client ID + Secret here.</li>
-      </ol>
+            <div class="card">
+                <div class="card-header"><h4>Google</h4></div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <div class="row">
+                            <label for="google_enabled" class="col-md-2">Enable Login with Google</label>
+                            <div class="col-md-10">
+                                <input type="checkbox" class="form-check-input ml15" id="google_enabled" name="google_enabled" value="1" <?php echo $s['google_enabled'] === '1' ? 'checked' : ''; ?>>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <div class="row">
+                            <label for="google_client_id" class="col-md-2">Client ID</label>
+                            <div class="col-md-10">
+                                <input type="text" class="form-control" id="google_client_id" name="google_client_id" value="<?php echo $esc($s['google_client_id']); ?>" autocomplete="off">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <div class="row">
+                            <label for="google_client_secret" class="col-md-2">Client Secret</label>
+                            <div class="col-md-10">
+                                <input type="password" class="form-control" id="google_client_secret" name="google_client_secret" value="" autocomplete="new-password" placeholder="<?php echo $google_secret_masked !== '' ? 'Leave blank to keep saved secret' : 'Paste client secret'; ?>">
+                                <?php if ($google_secret_masked !== '') { ?>
+                                    <small class="text-muted d-block mt5">Saved: <?php echo $esc($google_secret_masked); ?> — leave blank to keep.</small>
+                                    <label class="mt5"><input type="checkbox" class="form-check-input" name="google_clear_secret" value="1"> Remove saved Google secret</label>
+                                <?php } ?>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <div class="row">
+                            <label class="col-md-2">Authorized redirect URI (paste into Google Cloud Console)</label>
+                            <div class="col-md-10">
+                                <input type="text" class="form-control" readonly value="<?php echo $esc($google_redirect_uri); ?>">
+                                <ol class="text-muted mt10">
+                                        <li>Google Cloud Console → APIs &amp; Services → Credentials → Create OAuth client ID (Web application).</li>
+                                        <li>Add the redirect URI above under "Authorized redirect URIs".</li>
+                                        <li>Configure the OAuth consent screen (External, app name, your email), then copy Client ID + Secret here.</li>
+                                </ol>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h4>Facebook</h4></div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <div class="row">
+                            <label for="facebook_enabled" class="col-md-2">Enable Login with Facebook</label>
+                            <div class="col-md-10">
+                                <input type="checkbox" class="form-check-input ml15" id="facebook_enabled" name="facebook_enabled" value="1" <?php echo $s['facebook_enabled'] === '1' ? 'checked' : ''; ?>>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <div class="row">
+                            <label for="facebook_client_id" class="col-md-2">App ID</label>
+                            <div class="col-md-10">
+                                <input type="text" class="form-control" id="facebook_client_id" name="facebook_client_id" value="<?php echo $esc($s['facebook_client_id']); ?>" autocomplete="off">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <div class="row">
+                            <label for="facebook_client_secret" class="col-md-2">App Secret</label>
+                            <div class="col-md-10">
+                                <input type="password" class="form-control" id="facebook_client_secret" name="facebook_client_secret" value="" autocomplete="new-password" placeholder="<?php echo $facebook_secret_masked !== '' ? 'Leave blank to keep saved secret' : 'Paste app secret'; ?>">
+                                <?php if ($facebook_secret_masked !== '') { ?>
+                                    <small class="text-muted d-block mt5">Saved: <?php echo $esc($facebook_secret_masked); ?> — leave blank to keep.</small>
+                                    <label class="mt5"><input type="checkbox" class="form-check-input" name="facebook_clear_secret" value="1"> Remove saved Facebook secret</label>
+                                <?php } ?>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <div class="row">
+                            <label class="col-md-2">Valid OAuth Redirect URI (paste into Meta app)</label>
+                            <div class="col-md-10">
+                                <input type="text" class="form-control" readonly value="<?php echo $esc($facebook_redirect_uri); ?>">
+                                <ol class="text-muted mt10">
+                                        <li>developers.facebook.com → Create App (type: Consumer) → add "Facebook Login".</li>
+                                        <li>Facebook Login → Settings → paste the redirect URI above into "Valid OAuth Redirect URIs".</li>
+                                        <li>Copy App ID + App Secret from Settings → Basic, then switch the app to Live mode.</li>
+                                </ol>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h4>Connect step after signup / signin</h4></div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <div class="row">
+                            <label for="require_connect" class="col-md-2">Require connecting Google/Facebook before the dashboard</label>
+                            <div class="col-md-10">
+                                <input type="checkbox" class="form-check-input ml15" id="require_connect" name="require_connect" value="1" <?php echo ($s['require_connect'] ?? '1') === '1' ? 'checked' : ''; ?>>
+                                <small class="text-muted d-block mt5">On (default): after joining by invitation or signing in with a password, a user with no connected
+                                Google/Facebook account is sent to the connect step first, and cannot skip it. The connected email must match
+                                their account email. Off: the connect page offers "Skip for now". Admins can always reach this settings page.</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h4>New users</h4></div>
+                <div class="card-body">
+                    <div class="form-group">
+                        <div class="row">
+                            <label for="allow_new_users" class="col-md-2">Allow new users</label>
+                            <div class="col-md-10">
+                                <input type="checkbox" class="form-check-input ml15" id="allow_new_users" name="allow_new_users" value="1" <?php echo $s['allow_new_users'] === '1' ? 'checked' : ''; ?>>
+                                <small class="text-muted d-block mt5">Auto-create an account when the email is not found. Off (recommended): people without an account see "No account found for this email. Ask your administrator."</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <div class="row">
+                            <label for="new_user_type" class="col-md-2">New user type</label>
+                            <div class="col-md-10">
+                                <select class="form-control" id="new_user_type" name="new_user_type">
+                                    <option value="client" <?php echo $s['new_user_type'] === 'client' ? 'selected' : ''; ?>>Client (creates a client + primary contact)</option>
+                                    <option value="staff" <?php echo $s['new_user_type'] === 'staff' ? 'selected' : ''; ?>>Staff / team member (no role)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <div class="row">
+                            <label for="allowed_domains" class="col-md-2">Allowed email domains</label>
+                            <div class="col-md-10">
+                                <textarea class="form-control" id="allowed_domains" name="allowed_domains" rows="3" placeholder="example.com"><?php echo $esc($s['allowed_domains']); ?></textarea>
+                                <small class="text-muted d-block mt5">Optional, one per line or comma separated. Empty = any domain. When set, only these domains can sign in with Google/Facebook.</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <button type="submit" class="btn btn-primary"><span data-feather="check-circle" class="icon-16"></span> <?php echo app_lang('save'); ?></button>
+                </div>
+            </div>
+            </form>
+        </div>
     </div>
-
-    <div class="card">
-      <h2>Facebook</h2>
-      <label class="inline"><input type="checkbox" name="facebook_enabled" value="1" <?php echo $s['facebook_enabled'] === '1' ? 'checked' : ''; ?>> Enable Login with Facebook</label>
-      <label>App ID</label>
-      <input type="text" name="facebook_client_id" value="<?php echo $esc($s['facebook_client_id']); ?>" autocomplete="off">
-      <label>App Secret <?php if ($facebook_secret_masked !== '') { ?><span class="hint">(saved: <?php echo $esc($facebook_secret_masked); ?> — leave blank to keep)</span><?php } ?></label>
-      <input type="password" name="facebook_client_secret" value="" autocomplete="new-password" placeholder="<?php echo $facebook_secret_masked !== '' ? 'Leave blank to keep saved secret' : 'Paste app secret'; ?>">
-      <?php if ($facebook_secret_masked !== '') { ?><label class="inline"><input type="checkbox" name="facebook_clear_secret" value="1"> Remove saved Facebook secret</label><?php } ?>
-      <label>Valid OAuth Redirect URI (paste into Meta app)</label>
-      <code><?php echo $esc($facebook_redirect_uri); ?></code>
-      <ol>
-        <li>developers.facebook.com → Create App (type: Consumer) → add "Facebook Login".</li>
-        <li>Facebook Login → Settings → paste the redirect URI above into "Valid OAuth Redirect URIs".</li>
-        <li>Copy App ID + App Secret from Settings → Basic, then switch the app to Live mode.</li>
-      </ol>
-    </div>
-
-    <div class="card">
-      <h2>Connect step after signup / signin</h2>
-      <label class="inline"><input type="checkbox" name="require_connect" value="1" <?php echo ($s['require_connect'] ?? '1') === '1' ? 'checked' : ''; ?>> Require connecting Google/Facebook before the dashboard</label>
-      <div class="hint">On (default): after joining by invitation or signing in with a password, a user with no connected
-      Google/Facebook account is sent to the connect step first, and cannot skip it. The connected email must match
-      their account email. Off: the connect page offers "Skip for now". Admins can always reach this settings page.</div>
-    </div>
-
-    <div class="card">
-      <h2>New users</h2>
-      <label class="inline"><input type="checkbox" name="allow_new_users" value="1" <?php echo $s['allow_new_users'] === '1' ? 'checked' : ''; ?>> Allow new users (auto-create an account when the email is not found)</label>
-      <div class="hint">Off (recommended): people without an account see "No account found for this email. Ask your administrator."</div>
-      <label>New user type</label>
-      <select name="new_user_type">
-        <option value="client" <?php echo $s['new_user_type'] === 'client' ? 'selected' : ''; ?>>Client (creates a client + primary contact)</option>
-        <option value="staff" <?php echo $s['new_user_type'] === 'staff' ? 'selected' : ''; ?>>Staff / team member (no role)</option>
-      </select>
-      <label>Allowed email domains (optional, one per line or comma separated)</label>
-      <textarea name="allowed_domains" rows="3" placeholder="example.com"><?php echo $esc($s['allowed_domains']); ?></textarea>
-      <div class="hint">Empty = any domain. When set, only these domains can sign in with Google/Facebook.</div>
-    </div>
-
-    <button type="submit">Save settings</button>
-  </form>
 </div>
-</body>
-</html>
