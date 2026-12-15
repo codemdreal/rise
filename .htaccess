@@ -1,0 +1,6 @@
+# Clean URLs: route everything that is not a real file/folder to index.php
+# so URLs look like /dashboard instead of /index.php/dashboard.
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php/$1 [L,QSA]
