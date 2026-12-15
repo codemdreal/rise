@@ -9,10 +9,12 @@
 require __DIR__ . '/../Libraries/Server.php';
 require __DIR__ . '/../Libraries/Store.php';
 require __DIR__ . '/../Libraries/OAuth.php';
+require __DIR__ . '/../Libraries/ErrorLogs.php';
 
 use RiseMcp\Libraries\Server;
 use RiseMcp\Libraries\Store;
 use RiseMcp\Libraries\OAuth;
+use RiseMcp\Libraries\ErrorLogs;
 
 $failures = 0;
 function check($label, $condition) {
@@ -230,6 +232,56 @@ check('client denied', OAuth::eligibilityError($mkUser(array('user_type' => 'cli
 check('inactive admin denied', OAuth::eligibilityError($mkUser(array('status' => 'inactive')), array()) !== null);
 check('allowlist excludes admin', OAuth::eligibilityError($mkUser(array()), array(9)) !== null);
 check('allowlist includes admin', OAuth::eligibilityError($mkUser(array()), array(5, 9)) === null);
+
+
+// --- error log tools ---
+$logDir = sys_get_temp_dir() . '/rise_mcp_logs_' . getmypid();
+@mkdir($logDir, 0777, true);
+$lines = array();
+for ($i = 1; $i <= 600; $i++) {
+    $lines[] = "line $i " . ($i === 599 ? 'CRITICAL boom password=hunter2 Bearer abc.def.ghi' : 'info');
+}
+file_put_contents($logDir . '/log-2026-12-15.log', implode("\n", $lines) . "\n");
+file_put_contents($logDir . '/install.log', "installed ok\napi_key: sk-live-1234567890abcdef\n");
+file_put_contents($logDir . '/not-a-log.txt', "secret\n");
+$logs = new ErrorLogs($logDir);
+$list = $logs->listFiles();
+$names = array_column($list['files'], 'file');
+check('error_logs_list only .log files', in_array('log-2026-12-15.log', $names, true)
+    && in_array('install.log', $names, true) && !in_array('not-a-log.txt', $names, true));
+check('error_logs_list has size/modified', isset($list['files'][0]['size_bytes'], $list['files'][0]['modified']));
+$read = $logs->read('log-2026-12-15.log', 10);
+check('error_log_read tail lines', $read['lines_returned'] === 10
+    && strpos($read['content'], 'line 600') !== false
+    && strpos($read['content'], 'line 100 ') === false);
+$read = $logs->read('log-2026-12-15.log', 10000);
+check('error_log_read capped at 500 lines', $read['lines_returned'] <= 500);
+$read = $logs->read('log-2026-12-15.log', 200, 'CRITICAL');
+check('error_log_read search filter', $read['lines_returned'] === 1
+    && strpos($read['content'], 'CRITICAL') !== false);
+check('error_log_read redacts password + bearer', strpos($read['content'], 'hunter2') === false
+    && strpos($read['content'], 'abc.def.ghi') === false
+    && strpos($read['content'], '[redacted]') !== false);
+$read = $logs->read('install.log');
+check('error_log_read redacts api key', strpos($read['content'], 'sk-live') === false);
+foreach (array('../Database.php', '../../app/Config/Database.php', '/etc/passwd.log',
+    'sub/dir.log', '..log', 'log-2026-12-15.log/../install.log', 'not-a-log.txt') as $evil) {
+    $rejected = false;
+    try {
+        $logs->read($evil);
+    } catch (Throwable $e) {
+        $rejected = true;
+    }
+    check("error_log_read traversal rejected: $evil", $rejected);
+}
+check('isLogFilename valid', ErrorLogs::isLogFilename('log-2026-12-15.log'));
+check('redact db url + rise token', strpos(
+    ErrorLogs::redact('mysql://rise:s3cret@db/rise rise_mcp_abcdef123456'), 's3cret') === false
+    && strpos(ErrorLogs::redact('token rise_mcp_abcdef123456'), 'abcdef') === false);
+@unlink($logDir . '/log-2026-12-15.log');
+@unlink($logDir . '/install.log');
+@unlink($logDir . '/not-a-log.txt');
+@rmdir($logDir);
 
 echo $failures === 0 ? "\nALL TESTS PASSED\n" : "\n$failures TEST(S) FAILED\n";
 exit($failures === 0 ? 0 : 1);
