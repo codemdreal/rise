@@ -74,6 +74,14 @@ $csrf = function_exists('csrf_field') ? csrf_field() : '';
     </div>
 
     <div class="card">
+      <h2>Connect step after signup / signin</h2>
+      <label class="inline"><input type="checkbox" name="require_connect" value="1" <?php echo ($s['require_connect'] ?? '1') === '1' ? 'checked' : ''; ?>> Require connecting Google/Facebook before the dashboard</label>
+      <div class="hint">On (default): after joining by invitation or signing in with a password, a user with no connected
+      Google/Facebook account is sent to the connect step first, and cannot skip it. The connected email must match
+      their account email. Off: the connect page offers "Skip for now". Admins can always reach this settings page.</div>
+    </div>
+
+    <div class="card">
       <h2>New users</h2>
       <label class="inline"><input type="checkbox" name="allow_new_users" value="1" <?php echo $s['allow_new_users'] === '1' ? 'checked' : ''; ?>> Allow new users (auto-create an account when the email is not found)</label>
       <div class="hint">Off (recommended): people without an account see "No account found for this email. Ask your administrator."</div>
