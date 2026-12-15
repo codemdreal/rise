@@ -6,7 +6,7 @@
             "upload_url" => get_uri("rise_plugins/upload_file"),
             "validation_url" => get_uri("rise_plugins/validate_plugin_file"),
             "max_files" => 1,
-            "description_placeholder" => "Envato Purchase Code"
+            "description_placeholder" => "Purchase Code"
         ));
         ?>
         <input type="hidden" name="file_name" id="plugin_file_name" value="" />

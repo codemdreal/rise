@@ -10,7 +10,7 @@ $page_meta = (isset($page_meta) && is_array($page_meta)) ? $page_meta : array();
 $meta_description = get_array_value($page_meta, "description");
 ?>
 <meta name="description" content="<?php echo esc($meta_description ? $meta_description : ""); ?>">
-<meta name="author" content="fairsketch">
+<meta name="author" content="Rise contributors">
 <link rel="icon" href="<?php echo get_favicon_url(); ?>" />
 <link rel="apple-touch-icon" href="<?php echo get_pwa_icon_url(); ?>">
 <meta name="mobile-web-app-capable" content="yes">

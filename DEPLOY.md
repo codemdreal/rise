@@ -2,11 +2,11 @@
 
 RISE is a PHP 8.2 / CodeIgniter 4 app with a web installer. This repo ships a
 `Dockerfile` (PHP 8.2 + Apache) and a `docker-compose.yml` (app + MySQL 8)
-so it can be deployed on Dokploy (deploy.smecube.com) two ways.
+so it can be deployed on Dokploy two ways.
 
 ## Option A — Dokploy Compose (recommended, app + database together)
 
-1. In Dokploy, go to the **Md Real** workspace → **Create** → **Compose**.
+1. In Dokploy, go to your workspace → **Create** → **Compose**.
 2. Source: **GitHub** → repository `codemdreal/rise`, branch `main`,
    Compose Path: `./docker-compose.yml`.
 3. In the **Environment** tab, set real values (do not keep the defaults):

@@ -22,7 +22,7 @@ $extensions = array(
         <meta http-equiv="X-UA-Compatible" content="IE=Edge" >
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="description" content="">
-        <meta name="author" content="fairsketch">
+        <meta name="author" content="Rise contributors">
         <link rel="icon" href="../assets/images/favicon.png" />
         <title>RISE - Ultimate Project Manager & CRM Installation</title>
         <link rel='stylesheet' type='text/css' href='../assets/bootstrap/css/bootstrap.min.css' />
