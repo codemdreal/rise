@@ -25,6 +25,7 @@ class Mcp_settings extends Security_Controller {
     public function index() {
         $viewData = array(
             'tokens' => $this->store->listTokens(),
+            'apps' => $this->store->connectedApps(),
             'admins' => $this->store->admins(),
             'allowlist' => $this->store->allowlist(),
             'audit' => $this->store->recentAudit(50),
@@ -56,6 +57,15 @@ class Mcp_settings extends Security_Controller {
         if ($id) {
             $this->store->revokeToken($id);
             session()->setFlashdata('rise_mcp_message', 'Token revoked.');
+        }
+        return redirect()->to(get_uri('mcp_settings'));
+    }
+
+    public function disconnect_app() {
+        $id = (int) $this->request->getPost('token_id');
+        if ($id) {
+            $this->store->disconnectApp($id);
+            session()->setFlashdata('rise_mcp_message', 'App disconnected. Its access and refresh tokens are revoked.');
         }
         return redirect()->to(get_uri('mcp_settings'));
     }
