@@ -64,4 +64,7 @@ $lang["rw_pipeline_help"] = "(én webhook, mange poster — i rekkefølge, autom
 $lang["rw_add_action"] = "Legg til handling";
 $lang["rw_save_pipeline"] = "Lagre pipeline";
 
+$lang["rw_search_fields"] = "Søk i felt…";
+$lang["rw_drag_hint"] = "Dra et felt til et CRM-felt, eller klikk for å sette inn {{ \$json.… }} i det aktive feltet.";
+
 return $lang;
