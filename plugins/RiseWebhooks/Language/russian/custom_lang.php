@@ -59,4 +59,9 @@ $lang["rw_incoming_payloads"] = "Incoming payloads";
 $lang["rw_all_endpoints"] = "All endpoints";
 $lang["rw_request_headers"] = "Request headers";
 
+$lang["rw_actions_pipeline"] = "Конвейер действий";
+$lang["rw_pipeline_help"] = "(один вебхук, много записей — по порядку, связываются автоматически)";
+$lang["rw_add_action"] = "Добавить действие";
+$lang["rw_save_pipeline"] = "Сохранить конвейер";
+
 return $lang;

@@ -61,7 +61,7 @@ check('garbage blocked', !Logic::validTargetUrl('not a url'));
 
 // Incoming actions
 $actions = Logic::incomingActions();
-check('actions', array_keys($actions) === array('none', 'lead', 'client', 'task', 'ticket'));
+check('actions', array_keys($actions) === array('none', 'lead', 'client', 'task', 'project', 'ticket'));
 check('lead defaults', $actions['lead']['defaults']['is_lead'] === 1);
 
 
@@ -96,6 +96,31 @@ check('sanitize conditions', count(Logic::sanitizeConditions(array(array('path' 
 // Dedupe
 check('dedupe same', Logic::dedupeHash(array('id' => 7), 'id') === Logic::dedupeHash(array('id' => 7, 'x' => 1), 'id'));
 check('dedupe missing null', Logic::dedupeHash(array(), 'id') === null);
+
+
+// Multi-action pipeline
+$pipe = Logic::sanitizeActions(array(
+    array('key' => 'client', 'type' => 'client', 'mapping' => array('company_name' => 'name')),
+    array('key' => 'proj', 'type' => 'project', 'mapping' => array('title' => 'project_title', 'client_id' => array('from_step' => 'client'))),
+    array('key' => 'tasks', 'type' => 'task', 'loop_path' => 'items', 'enabled' => false,
+        'mapping' => array('title' => 'title', 'project_id' => array('from_step' => 'proj')),
+        'conditions' => array(array('path' => 'kind', 'op' => 'equals', 'value' => 'work'))),
+    array('key' => 'client', 'type' => 'ticket', 'mapping' => array('title' => 'title')),
+    array('type' => 'bogus'),
+));
+check('pipeline count', count($pipe) === 4);
+check('pipeline order', $pipe[0]['type'] === 'client' && $pipe[1]['type'] === 'project' && $pipe[2]['loop_path'] === 'items');
+check('pipeline disabled kept', $pipe[2]['enabled'] === false);
+check('pipeline unique keys', $pipe[3]['key'] !== 'client');
+check('pipeline from_step kept', $pipe[1]['mapping']['client_id']['from_step'] === 'client');
+$linked = Logic::mapPayload(array('project_title' => 'Site'), $pipe[1]['mapping'], $actions['project']['fields'], array('client' => 42));
+check('from_step resolves id', $linked['client_id'] === 42 && $linked['title'] === 'Site');
+$legacy = Logic::endpointActions(array('action' => 'lead', 'mapping' => '{"company_name":"name"}'));
+check('legacy single -> pipeline', count($legacy) === 1 && $legacy[0]['type'] === 'lead' && $legacy[0]['mapping']['company_name'] === 'name');
+$multi = Logic::endpointActions(array('action' => 'lead', 'actions' => json_encode($pipe)));
+check('stored pipeline wins', count($multi) === 4 && $multi[1]['type'] === 'project');
+check('digRaw array', Logic::digRaw(array('items' => array(array('t' => 1))), 'items')[0]['t'] === 1);
+check('project fields', isset(Logic::targetFields('project')['client_id']));
 
 echo "\n$pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

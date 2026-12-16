@@ -59,4 +59,9 @@ $lang["rw_incoming_payloads"] = "Incoming payloads";
 $lang["rw_all_endpoints"] = "All endpoints";
 $lang["rw_request_headers"] = "Request headers";
 
+$lang["rw_actions_pipeline"] = "Ροή ενεργειών";
+$lang["rw_pipeline_help"] = "(ένα webhook, πολλές εγγραφές — με σειρά, αυτόματα συνδεδεμένες)";
+$lang["rw_add_action"] = "Προσθήκη ενέργειας";
+$lang["rw_save_pipeline"] = "Αποθήκευση ροής";
+
 return $lang;

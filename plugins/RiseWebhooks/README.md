@@ -71,3 +71,14 @@ webhooks the same way.
 - Mapping transforms: default value, concat multiple paths with separator; optional JSON view
 - Conditions (equals/contains/exists/gt/lt…) for incoming + outgoing; duplicate detection by payload path
 - Outgoing payload preview, custom headers; delivery/incoming search+filter, headers & response viewer, replay/resend, CSV export
+
+## Multi-action pipeline (v2.1.0)
+One incoming endpoint can run many actions in order (e.g. create client →
+project → task → ticket from the same payload). Each step has its own
+mapping, conditions, transforms, enable toggle and optional `loop_path`
+(array in payload = one record per item, max 100). Link steps by mapping
+`{"client_id":{"from_step":"client"}}`, or leave client_id/project_id
+unmapped and they auto-fill from earlier client/lead/project steps.
+Existing single-action endpoints keep working unchanged (treated as a
+one-step pipeline). Response: `{success, results:[{key,type,status,id}],
+created:{key:[ids]}}` plus legacy `action`/`id` for single-step.

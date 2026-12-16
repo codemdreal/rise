@@ -93,6 +93,7 @@ class Store {
 
         // Advanced columns (idempotent migration for existing installs).
         $this->addColumn($i, 'conditions', 'TEXT NULL');
+        $this->addColumn($i, 'actions', 'MEDIUMTEXT NULL');
         $this->addColumn($i, 'dedupe_path', 'VARCHAR(200) NULL');
         $this->addColumn($il, 'headers', 'TEXT NULL');
         $this->addColumn($il, 'dedupe_hash', 'CHAR(64) NULL');
@@ -187,8 +188,15 @@ class Store {
     }
 
     /** Save visual-builder mapping (and optionally the action) for an endpoint. */
+    public function updateIncomingActions($id, $actionsJson, $firstAction = null, $firstMappingJson = null) {
+        $data = array('actions' => $actionsJson);
+        if ($firstAction !== null) { $data['action'] = $firstAction; }
+        if ($firstMappingJson !== null) { $data['mapping'] = $firstMappingJson; }
+        $this->db->table($this->incomingTable())->where('id', (int) $id)->update($data);
+    }
+
     public function updateIncomingMapping($id, $mappingJson, $action = null) {
-        $data = array('mapping' => $mappingJson);
+        $data = array('mapping' => $mappingJson, 'actions' => null);
         if ($action !== null) {
             $data['action'] = $action;
         }

@@ -113,14 +113,14 @@ class Logic {
      * With an empty mapping, fall back to same-name fields plus a few
      * common aliases (name -> company_name/title).
      */
-    public static function mapPayload(array $payload, array $mapping, array $allowedFields) {
+    public static function mapPayload(array $payload, array $mapping, array $allowedFields, array $steps = array()) {
         $out = array();
         if ($mapping) {
             foreach ($mapping as $target => $spec) {
                 if (!in_array($target, $allowedFields, true)) {
                     continue;
                 }
-                $value = self::applyTransform($payload, $spec);
+                $value = self::applyTransform($payload, $spec, $steps);
                 if ($value !== null && $value !== '') {
                     $out[$target] = is_string($value) ? trim($value) : $value;
                 }
@@ -179,6 +179,12 @@ class Logic {
                 'required' => 'title',
                 'defaults' => array(),
             ),
+            'project' => array(
+                'model' => 'App\\Models\\Projects_model',
+                'fields' => array('title', 'description', 'client_id', 'start_date', 'deadline', 'price', 'labels', 'status'),
+                'required' => 'title',
+                'defaults' => array('project_type' => 'client_project', 'status' => 'open', 'client_id' => 0, 'estimate_id' => 0, 'order_id' => 0, 'starred_by' => ''),
+            ),
             'ticket' => array(
                 'model' => 'App\\Models\\Tickets_model',
                 'fields' => array('title', 'client_id', 'project_id', 'ticket_type_id', 'assigned_to', 'status', 'labels'),
@@ -235,7 +241,7 @@ class Logic {
             'deadline' => 'Deadline', 'start_date' => 'Start date',
             'status_id' => 'Status ID', 'priority_id' => 'Priority ID',
             'points' => 'Points', 'labels' => 'Labels', 'milestone_id' => 'Milestone ID',
-            'client_id' => 'Client ID', 'ticket_type_id' => 'Ticket type ID', 'status' => 'Status',
+            'client_id' => 'Client ID (or earlier step)', 'price' => 'Price', 'ticket_type_id' => 'Ticket type ID', 'status' => 'Status',
         );
         $actions = self::incomingActions();
         if (!isset($actions[$action]) || !$actions[$action]) {
@@ -276,6 +282,10 @@ class Logic {
                         $clean['concat'] = array_slice($parts, 0, 6);
                         $clean['separator'] = isset($spec['separator']) ? mb_substr((string) $spec['separator'], 0, 10) : ' ';
                     }
+                }
+                if (!empty($spec['from_step'])) {
+                    $step = preg_replace('/[^A-Za-z0-9_\-]/', '', (string) $spec['from_step']);
+                    if ($step !== '') { $clean['from_step'] = $step; }
                 }
                 if ($clean) { $out[$target] = $clean; }
                 continue;
@@ -318,9 +328,12 @@ class Logic {
     }
 
     /** Apply one mapping spec: "path" or {path, default, concat[], separator}. */
-    public static function applyTransform(array $payload, $spec) {
+    public static function applyTransform(array $payload, $spec, array $steps = array()) {
         if (!is_array($spec)) {
             return self::dig($payload, (string) $spec);
+        }
+        if (!empty($spec['from_step']) && isset($steps[$spec['from_step']])) {
+            return $steps[$spec['from_step']];
         }
         if (!empty($spec['concat']) && is_array($spec['concat'])) {
             $parts = array();
@@ -389,5 +402,65 @@ class Logic {
             return hash('sha256', (string) $v);
         }
         return hash('sha256', json_encode($payload));
+    }
+
+    /** Raw dot-path read (arrays allowed) — used for loop_path. */
+    public static function digRaw(array $payload, $path) {
+        $cur = $payload;
+        foreach (explode('.', (string) $path) as $part) {
+            if (!is_array($cur) || !array_key_exists($part, $cur)) { return null; }
+            $cur = $cur[$part];
+        }
+        return $cur;
+    }
+
+    /** Sanitize a multi-action pipeline: ordered steps, each own
+     *  type/mapping/conditions/transforms/loop. Keys unique slugs. */
+    public static function sanitizeActions($actions) {
+        $out = array(); $seen = array();
+        if (!is_array($actions)) { return $out; }
+        foreach ($actions as $i => $a) {
+            if (!is_array($a)) { continue; }
+            $type = isset($a['type']) ? (string) $a['type'] : 'none';
+            if (!array_key_exists($type, self::incomingActions())) { continue; }
+            $key = isset($a['key']) ? preg_replace('/[^A-Za-z0-9_\-]/', '', (string) $a['key']) : '';
+            if ($key === '' || isset($seen[$key])) { $key = 'step' . ($i + 1); }
+            while (isset($seen[$key])) { $key .= '_'; }
+            $seen[$key] = true;
+            $loop = isset($a['loop_path']) ? trim((string) $a['loop_path']) : '';
+            if ($loop !== '' && !preg_match('/^[A-Za-z0-9_\-\.]+$/', $loop)) { $loop = ''; }
+            $out[] = array(
+                'key' => $key, 'type' => $type,
+                'enabled' => !isset($a['enabled']) || (bool) $a['enabled'],
+                'loop_path' => $loop,
+                'mapping' => self::sanitizeMapping(isset($a['mapping']) && is_array($a['mapping']) ? $a['mapping'] : array(), $type),
+                'conditions' => self::sanitizeConditions(isset($a['conditions']) ? $a['conditions'] : array()),
+            );
+            if (count($out) >= 20) { break; }
+        }
+        return $out;
+    }
+
+    /** Pipeline for an endpoint row/array; legacy single action becomes
+     *  a one-step pipeline (backward compatible). */
+    public static function endpointActions($endpoint) {
+        $get = function ($k) use ($endpoint) {
+            if (is_array($endpoint)) { return isset($endpoint[$k]) ? $endpoint[$k] : null; }
+            return isset($endpoint->$k) ? $endpoint->$k : null;
+        };
+        $raw = $get('actions');
+        $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+        if (is_array($decoded) && $decoded) {
+            $clean = self::sanitizeActions($decoded);
+            if ($clean) { return $clean; }
+        }
+        $mapping = $get('mapping');
+        $mapping = is_string($mapping) ? json_decode($mapping, true) : $mapping;
+        return array(array(
+            'key' => 'step1', 'type' => $get('action') ?: 'none', 'enabled' => true,
+            'loop_path' => '',
+            'mapping' => is_array($mapping) ? $mapping : array(),
+            'conditions' => array(),
+        ));
     }
 }

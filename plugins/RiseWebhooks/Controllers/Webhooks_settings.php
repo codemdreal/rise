@@ -5,6 +5,7 @@ namespace RiseWebhooks\Controllers;
 use App\Controllers\Security_Controller;
 use RiseWebhooks\Libraries\Dispatcher;
 use RiseWebhooks\Libraries\Logic;
+use RiseWebhooks\Libraries\Pipeline;
 use RiseWebhooks\Libraries\Store;
 
 /**
@@ -32,7 +33,7 @@ class Webhooks_settings extends Security_Controller {
             $payloadsByEndpoint[(int) $ep->id] = $this->store->incomingLogFor($ep->id, 10);
         }
         $targetFields = array();
-        foreach (array('lead', 'client', 'task', 'ticket') as $act) {
+        foreach (array('lead', 'client', 'project', 'task', 'ticket') as $act) {
             $targetFields[$act] = Logic::targetFields($act);
         }
         $outgoingSamples = array();
@@ -43,6 +44,8 @@ class Webhooks_settings extends Security_Controller {
             'incoming' => $incoming,
             'payloads_by_endpoint' => $payloadsByEndpoint,
             'target_fields' => $targetFields,
+            'actions_by_endpoint' => array_map(function ($ep) { return Logic::endpointActions($ep); },
+                array_combine(array_map(function ($ep) { return (int) $ep->id; }, $incoming), $incoming)),
             'sample_payload' => Logic::sampleIncomingPayload(),
             'outgoing_samples' => $outgoingSamples,
             'outgoing' => $this->store->listOutgoing(),
@@ -116,6 +119,24 @@ class Webhooks_settings extends Security_Controller {
         $clean = Logic::sanitizeMapping(is_array($decoded) ? $decoded : array(), $action);
         $this->store->updateIncomingMapping($id, $clean ? json_encode($clean) : null, $action);
         return $this->jsonOut(200, array('success' => true, 'mapping' => $clean, 'action' => $action));
+    }
+
+    /** Visual multi-action pipeline save (AJAX). Body: id, actions[] JSON. */
+    public function save_actions() {
+        $id = (int) $this->request->getPost('id');
+        if (!$this->store->getIncoming($id)) {
+            return $this->jsonOut(404, array('success' => false, 'error' => 'Endpoint not found'));
+        }
+        $raw = $this->request->getPost('actions');
+        $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+        $actions = Logic::sanitizeActions(is_array($decoded) ? $decoded : array());
+        if (!$actions) {
+            return $this->jsonOut(422, array('success' => false, 'error' => 'Add at least one action'));
+        }
+        $first = $actions[0];
+        $this->store->updateIncomingActions($id, json_encode($actions), $first['type'],
+            $first['mapping'] ? json_encode($first['mapping']) : null);
+        return $this->jsonOut(200, array('success' => true, 'actions' => $actions));
     }
 
     /** Capture-mode polling: newest payload for endpoint after a log id. */
@@ -199,33 +220,12 @@ class Webhooks_settings extends Security_Controller {
         if (!$endpoint || !is_array($payload)) {
             return $this->done('Endpoint or payload missing; cannot replay.');
         }
-        $actions = Logic::incomingActions();
-        $action = $endpoint->action;
-        if ($action === 'none' || empty($actions[$action])) {
-            $this->store->logIncoming($endpoint->id, $log->payload, 'Replay: logged only', null, null);
-            return $this->done('Payload replayed (log only).');
-        }
-        $cfg = $actions[$action];
-        $mapping = json_decode((string) $endpoint->mapping, true);
-        $data = Logic::mapPayload($payload, is_array($mapping) ? $mapping : array(), $cfg['fields']);
-        if (empty($data[$cfg['required']])) {
-            return $this->done('Replay failed: missing required field ' . $cfg['required'] . '. Fix the mapping first.');
-        }
-        $data = array_merge($cfg['defaults'], $data);
-        $db = db_connect('default');
-        $table = $db->getPrefix() . ($action === 'lead' || $action === 'client' ? 'clients' : $action . 's');
-        $fields = $db->getFieldNames($table);
-        if (in_array('created_date', $fields, true)) { $data['created_date'] = date('Y-m-d H:i:s'); }
-        if (in_array('created_at', $fields, true)) { $data['created_at'] = date('Y-m-d H:i:s'); }
-        if (in_array('created_by', $fields, true) && $endpoint->created_by) { $data['created_by'] = (int) $endpoint->created_by; }
-        try {
-            $modelClass = $cfg['model'];
-            $id = (new $modelClass())->ci_save($data);
-        } catch (\Throwable $e) {
-            return $this->done('Replay failed: ' . $e->getMessage());
-        }
-        $this->store->logIncoming($endpoint->id, $log->payload, 'Replay: created ' . $action . ' #' . $id, $id, null);
-        return $this->done('Payload replayed: created ' . $action . ' #' . $id . '.');
+        $run = Pipeline::run($endpoint, $payload);
+        $summary = Pipeline::summarize($run['results']);
+        $firstId = null;
+        foreach ($run['created'] as $ids) { if ($ids) { $firstId = $ids[0]; break; } }
+        $this->store->logIncoming($endpoint->id, $log->payload, 'Replay: ' . $summary, $firstId, null);
+        return $this->done('Payload replayed: ' . $summary . '.');
     }
 
     /** CSV export of incoming or delivery logs. */

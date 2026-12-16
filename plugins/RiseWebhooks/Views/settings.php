@@ -67,6 +67,10 @@ code.rw{word-break:break-all}
 .rw-timeline li{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #f0f0f4;font-size:13px}
 .rw-timeline time{color:#8a8a94;white-space:nowrap}
 details.rw-json summary{cursor:pointer;color:#6d28d9;font-size:12.5px;font-weight:600}
+.rw-action-card{background:#fff;border:1px solid #e7e7ee;border-left:4px solid #6d28d9;border-radius:12px;padding:14px;margin-bottom:12px}
+.rw-action-card.off{opacity:.55;border-left-color:#9ca3af}
+.rw-action-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.rw-step{width:26px;height:26px;border-radius:50%;background:#6d28d9;color:#fff;font-weight:700;text-align:center;line-height:26px;font-size:13px}
 .rw-pre{background:#16161a;color:#e7e7ee;border-radius:10px;padding:12px;font-size:12px;max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all}
 </style>
 <div id="page-content" class="page-wrapper clearfix">
@@ -150,10 +154,10 @@ details.rw-json summary{cursor:pointer;color:#6d28d9;font-size:12.5px;font-weigh
                         <div class="row">
                             <div class="col-md-4"><div class="form-group"><label>Name</label>
                                 <input type="text" name="name" class="form-control" placeholder="Website lead form"></div></div>
-                            <div class="col-md-4"><div class="form-group"><label>Action on receive</label>
+                            <div class="col-md-4"><div class="form-group"><label>First action on receive</label>
                                 <select name="action" class="form-control">
                                     <option value="lead">Create lead</option><option value="client">Create client</option>
-                                    <option value="task">Create task</option><option value="ticket">Create ticket</option>
+                                    <option value="project">Create project</option><option value="task">Create task</option><option value="ticket">Create ticket</option>
                                     <option value="none">Log only</option>
                                 </select></div></div>
                             <div class="col-md-4"><div class="form-group"><label>&nbsp;</label>
@@ -171,7 +175,8 @@ details.rw-json summary{cursor:pointer;color:#6d28d9;font-size:12.5px;font-weigh
                         ?>
                             <tr>
                                 <td><?php echo $esc($ep->name); ?></td>
-                                <td><span class="rw-badge"><?php echo $esc($ep->action); ?></span></td>
+                                <td><?php $pipe = isset($actions_by_endpoint[(int) $ep->id]) ? $actions_by_endpoint[(int) $ep->id] : array();
+                                echo '<span class="rw-badge">' . $esc(implode(' → ', array_map(function ($a) { return $a['type']; }, $pipe))) . '</span>'; ?></td>
                                 <td><?php echo (int) $ep->receive_count; ?></td>
                                 <td><?php echo $esc($ep->last_received_at ?: '—'); ?></td>
                                 <td><?php echo $ep->enabled ? '<span class="rw-badge ok">enabled</span>' : '<span class="rw-badge off">disabled</span>'; ?></td>
@@ -194,7 +199,8 @@ details.rw-json summary{cursor:pointer;color:#6d28d9;font-size:12.5px;font-weigh
                                  data-latest-log="<?php echo $latestLogId; ?>"
                                  data-mapping="<?php echo $esc(json_encode(is_array($mapping) ? $mapping : new stdClass())); ?>"
                                  data-conditions="<?php echo $esc(json_encode(is_array($conditions) ? $conditions : array())); ?>"
-                                 data-dedupe="<?php echo $esc(isset($ep->dedupe_path) ? $ep->dedupe_path : ''); ?>">
+                                 data-dedupe="<?php echo $esc(isset($ep->dedupe_path) ? $ep->dedupe_path : ''); ?>"
+                                 data-actions="<?php echo $esc(json_encode(isset($actions_by_endpoint[(int) $ep->id]) ? $actions_by_endpoint[(int) $ep->id] : array())); ?>">
                                 <?php echo csrf_field(); ?>
                                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
                                     <button type="button" class="btn btn-primary btn-sm rw-capture"><?php echo $esc($t('rw_capture_test', 'Capture test data')); ?></button>
@@ -205,12 +211,6 @@ details.rw-json summary{cursor:pointer;color:#6d28d9;font-size:12.5px;font-weigh
                                             <option value="<?php echo $esc($log->payload); ?>"><?php echo $esc($log->created_at . ' — ' . $log->result); ?></option>
                                         <?php } ?>
                                     </select>
-                                    <label style="margin-left:auto"><?php echo $esc($t('rw_action', 'Action')); ?>
-                                        <select class="form-control rw-action-select" style="width:auto;display:inline-block">
-                                            <?php foreach (array('lead', 'client', 'task', 'ticket', 'none') as $act) { ?>
-                                                <option value="<?php echo $act; ?>"<?php echo $ep->action === $act ? ' selected' : ''; ?>><?php echo ucfirst($act); ?></option>
-                                            <?php } ?>
-                                        </select></label>
                                 </div>
                                 <div class="rw-waiting"><span class="rw-pulse"></span><span><?php echo $esc($t('rw_waiting_test', 'Waiting for test data — send a POST to this endpoint URL and the fields will appear here automatically.')); ?></span>
                                     <button type="button" class="btn btn-default btn-sm rw-capture-stop" style="margin-left:auto">Stop</button></div>
@@ -222,12 +222,12 @@ details.rw-json summary{cursor:pointer;color:#6d28d9;font-size:12.5px;font-weigh
                                         <div class="rw-fields"></div>
                                     </div>
                                     <div>
-                                        <h5><?php echo $esc($t('rw_field_mapping', 'Field mapping')); ?> <small class="text-muted">incoming → CRM</small></h5>
-                                        <div class="rw-maprows"></div>
-                                        <button type="button" class="btn btn-default btn-sm rw-add-row">+ <?php echo $esc($t('rw_add_mapping', 'Add mapping')); ?></button>
-                                        <button type="button" class="btn btn-primary btn-sm rw-save-mapping"><?php echo $esc($t('rw_save_mapping', 'Save mapping')); ?></button>
+                                        <h5><?php echo $esc($t('rw_actions_pipeline', 'Actions pipeline')); ?> <small class="text-muted"><?php echo $esc($t('rw_pipeline_help', '(one webhook, many records — in order, linked automatically)')); ?></small></h5>
+                                        <div class="rw-actions"></div>
+                                        <button type="button" class="btn btn-default btn-sm rw-add-action">+ <?php echo $esc($t('rw_add_action', 'Add action')); ?></button>
+                                        <button type="button" class="btn btn-primary btn-sm rw-save-actions"><?php echo $esc($t('rw_save_pipeline', 'Save pipeline')); ?></button>
                                         <details class="rw-json" style="margin-top:10px"><summary><?php echo $esc($t('rw_json_view', 'JSON view')); ?></summary>
-                                            <pre class="rw-pre rw-mapping-json">{}</pre></details>
+                                            <pre class="rw-pre rw-mapping-json">[]</pre></details>
                                         <hr>
                                         <h5><?php echo $esc($t('rw_conditions', 'Conditions')); ?> <small class="text-muted"><?php echo $esc($t('rw_conditions_help', '(only process when all match)')); ?></small></h5>
                                         <div class="rw-condrows"></div>
@@ -451,6 +451,7 @@ window.RW = {
     targetFields: <?php echo json_encode($target_fields); ?>,
     samplePayload: <?php echo json_encode($sample_payload); ?>,
     outgoingSamples: <?php echo json_encode($outgoing_samples); ?>,
+    saveActionsUrl: <?php echo json_encode(get_uri('webhooks_settings/save_actions')); ?>,
     saveMappingUrl: <?php echo json_encode(get_uri('webhooks_settings/save_mapping')); ?>,
     saveIncomingAdvancedUrl: <?php echo json_encode(get_uri('webhooks_settings/save_incoming_advanced')); ?>,
     saveOutgoingAdvancedUrl: <?php echo json_encode(get_uri('webhooks_settings/save_outgoing_advanced')); ?>,
@@ -584,133 +585,225 @@ window.RW = {
         return out;
     }
 
-    // ---- incoming endpoint panels ----
+    // ---- incoming endpoint panels (multi-action pipeline) ----
     document.querySelectorAll('.rw-endpoint').forEach(function (panel) {
         var treeBox = panel.querySelector('.rw-tree-box'),
             fieldsBox = panel.querySelector('.rw-fields'),
-            rowsBox = panel.querySelector('.rw-maprows'),
-            actionSelect = panel.querySelector('.rw-action-select'),
+            actionsBox = panel.querySelector('.rw-actions'),
             jsonBox = panel.querySelector('.rw-mapping-json'),
-            dedupeInput = panel.querySelector('.rw-dedupe');
+            dedupeInput = panel.querySelector('.rw-dedupe'),
+            activeCard = null;
         dedupeInput.value = panel.getAttribute('data-dedupe') || '';
+        var TYPES = ['lead', 'client', 'project', 'task', 'ticket', 'none'];
 
-        function targetOptions(selected) {
-            var sel = el('select', 'form-control rw-map-target');
-            var fields = window.RW.targetFields[actionSelect.value] || {};
-            Object.keys(fields).forEach(function (f) {
-                var opt = el('option', '', fields[f] + ' (' + f + ')');
-                opt.value = f; if (f === selected) opt.selected = true;
-                sel.appendChild(opt);
+        function renumber() {
+            actionsBox.querySelectorAll('.rw-action-card').forEach(function (card, i) {
+                card.querySelector('.rw-step').textContent = i + 1;
             });
-            return sel;
+            refreshJson();
         }
-        function refreshJson() {
-            jsonBox.textContent = JSON.stringify(readMapping(), null, 2);
+        function readCard(card) {
+            var mapping = {};
+            card.querySelectorAll('.rw-maprows > div').forEach(function (wrap) {
+                var target = wrap.querySelector('.rw-map-target').value,
+                    path = wrap.querySelector('.rw-map-path').value.trim(),
+                    fromStep = wrap.querySelector('.rw-map-from').value.trim(),
+                    def = wrap.querySelector('.rw-map-default').value,
+                    concat = wrap.querySelector('.rw-map-concat').value.split(',')
+                        .map(function (x) { return x.trim(); }).filter(Boolean),
+                    sep = wrap.querySelector('.rw-map-sep').value;
+                if (!target || (!path && !fromStep && !def && !concat.length)) return;
+                if (fromStep || def || concat.length) {
+                    var spec = {};
+                    if (path) spec.path = path;
+                    if (fromStep) spec.from_step = fromStep;
+                    if (def) spec.default = def;
+                    if (concat.length) { spec.concat = concat; spec.separator = sep; }
+                    mapping[target] = spec;
+                } else { mapping[target] = path; }
+            });
+            var conds = [];
+            card.querySelectorAll('.rw-condrow').forEach(function (row) {
+                var path = row.querySelector('.rw-cond-path').value.trim();
+                if (path) conds.push({path: path, op: row.querySelector('.rw-cond-op').value,
+                    value: row.querySelector('.rw-cond-value').value});
+            });
+            return {
+                key: card.querySelector('.rw-act-key').value.trim(),
+                type: card.querySelector('.rw-act-type').value,
+                enabled: card.querySelector('.rw-act-enabled').checked,
+                loop_path: card.querySelector('.rw-act-loop').value.trim(),
+                mapping: mapping, conditions: conds
+            };
         }
-        function addRow(path, target, spec) {
+        function readActions() {
+            return Array.prototype.map.call(actionsBox.querySelectorAll('.rw-action-card'), readCard);
+        }
+        function refreshJson() { jsonBox.textContent = JSON.stringify(readActions(), null, 2); }
+
+        function addMapRow(card, path, target, spec) {
             spec = (spec && typeof spec === 'object') ? spec : {};
+            var rowsBox = card.querySelector('.rw-maprows');
             var wrap = el('div');
             var row = el('div', 'rw-maprow');
             var input = el('input', 'form-control rw-map-path');
             input.placeholder = 'incoming.path'; input.value = path || spec.path || '';
+            var sel = el('select', 'form-control rw-map-target');
+            var fields = window.RW.targetFields[card.querySelector('.rw-act-type').value] || {};
+            Object.keys(fields).forEach(function (f) {
+                var opt = el('option', '', fields[f] + ' (' + f + ')');
+                opt.value = f; if (f === target) opt.selected = true;
+                sel.appendChild(opt);
+            });
             var del = el('button', 'btn btn-default btn-sm', '×'); del.type = 'button';
             del.addEventListener('click', function () { wrap.remove(); refreshJson(); });
-            row.append(input, el('span', 'arrow', '→'), targetOptions(target), del);
+            row.append(input, el('span', 'arrow', '→'), sel, del);
             var tr = el('div', 'rw-transform');
+            tr.style.gridTemplateColumns = '1fr 1fr 1fr 60px';
+            var from = el('input', 'form-control rw-map-from');
+            from.placeholder = 'From earlier step key (e.g. client)'; from.value = spec.from_step || '';
             var def = el('input', 'form-control rw-map-default');
-            def.placeholder = 'Default value (optional)'; def.value = spec.default || '';
+            def.placeholder = 'Default (optional)'; def.value = spec.default || '';
             var concat = el('input', 'form-control rw-map-concat');
-            concat.placeholder = 'Concat paths: first, last';
-            concat.value = (spec.concat || []).join(', ');
+            concat.placeholder = 'Concat: first, last'; concat.value = (spec.concat || []).join(', ');
             var sep = el('input', 'form-control rw-map-sep');
             sep.placeholder = 'Sep'; sep.value = spec.separator !== undefined ? spec.separator : ' ';
-            [input, def, concat, sep].forEach(function (n) { n.addEventListener('input', refreshJson); });
-            row.querySelector('select').addEventListener('change', refreshJson);
-            tr.append(def, concat, sep);
+            [input, from, def, concat, sep].forEach(function (n) { n.addEventListener('input', refreshJson); });
+            sel.addEventListener('change', refreshJson);
+            tr.append(from, def, concat, sep);
             wrap.append(row, tr);
             rowsBox.appendChild(wrap);
             refreshJson();
         }
-        function readMapping() {
-            var mapping = {};
-            rowsBox.querySelectorAll(':scope > div').forEach(function (wrap) {
-                var target = wrap.querySelector('.rw-map-target').value,
-                    path = wrap.querySelector('.rw-map-path').value.trim(),
-                    def = wrap.querySelector('.rw-map-default').value,
-                    concat = wrap.querySelector('.rw-map-concat').value.split(',')
-                        .map(function (s) { return s.trim(); }).filter(Boolean),
-                    sep = wrap.querySelector('.rw-map-sep').value;
-                if (!target || (!path && !def && !concat.length)) return;
-                if (def || concat.length) {
-                    var spec = {};
-                    if (path) spec.path = path;
-                    if (def) spec.default = def;
-                    if (concat.length) { spec.concat = concat; spec.separator = sep; }
-                    mapping[target] = spec;
-                } else {
-                    mapping[target] = path;
-                }
+
+        function addAction(action) {
+            action = action || {type: 'task', enabled: true, mapping: {}, conditions: []};
+            var card = el('div', 'rw-action-card' + (action.enabled === false ? ' off' : ''));
+            card.addEventListener('click', function () { activeCard = card; });
+            var head = el('div', 'rw-action-head');
+            head.appendChild(el('span', 'rw-step', '1'));
+            var typeSel = el('select', 'form-control rw-act-type'); typeSel.style.width = 'auto';
+            TYPES.forEach(function (t) {
+                var opt = el('option', '', 'Create ' + t); opt.value = t;
+                if (action.type === t) opt.selected = true;
+                typeSel.appendChild(opt);
             });
-            return mapping;
-        }
-        function loadMapping() {
-            rowsBox.innerHTML = '';
-            var mapping = {};
-            try { mapping = JSON.parse(panel.getAttribute('data-mapping') || '{}'); } catch (e) {}
+            var key = el('input', 'form-control rw-act-key');
+            key.placeholder = 'step key (e.g. client)'; key.style.width = '150px'; key.value = action.key || '';
+            var enLabel = el('label', '', ' Enabled ');
+            var en = el('input', 'rw-act-enabled'); en.type = 'checkbox'; en.checked = action.enabled !== false;
+            en.addEventListener('change', function () { card.classList.toggle('off', !en.checked); refreshJson(); });
+            enLabel.prepend(en);
+            var up = el('button', 'btn btn-default btn-sm', '↑'); up.type = 'button';
+            var down = el('button', 'btn btn-default btn-sm', '↓'); down.type = 'button';
+            var del = el('button', 'btn btn-danger btn-sm', 'Delete'); del.type = 'button';
+            up.addEventListener('click', function () { if (card.previousElementSibling) actionsBox.insertBefore(card, card.previousElementSibling); renumber(); });
+            down.addEventListener('click', function () { if (card.nextElementSibling) actionsBox.insertBefore(card.nextElementSibling, card); renumber(); });
+            del.addEventListener('click', function () { card.remove(); renumber(); });
+            head.append(typeSel, key, enLabel, up, down, del);
+            card.appendChild(head);
+            var loopWrap = el('div', 'form-group');
+            var loop = el('input', 'form-control rw-act-loop');
+            loop.placeholder = 'Loop over array path (optional, e.g. items — one record per item)';
+            loop.value = action.loop_path || '';
+            loop.addEventListener('input', refreshJson);
+            loopWrap.appendChild(loop); card.appendChild(loopWrap);
+            card.appendChild(el('div', 'rw-maprows'));
+            var addRowBtn = el('button', 'btn btn-default btn-sm', '+ Add mapping'); addRowBtn.type = 'button';
+            addRowBtn.addEventListener('click', function () { addMapRow(card, '', null, {}); });
+            card.appendChild(addRowBtn);
+            var condTitle = el('h5', '', 'Step conditions'); condTitle.style.marginTop = '12px';
+            card.appendChild(condTitle);
+            card.appendChild(el('div', 'rw-condrows'));
+            var addCondBtn = el('button', 'btn btn-default btn-sm', '+ Add condition'); addCondBtn.type = 'button';
+            addCondBtn.addEventListener('click', function () {
+                card.querySelector('.rw-condrows').appendChild(conditionRow());
+            });
+            card.appendChild(addCondBtn);
+            actionsBox.appendChild(card);
+            var mapping = action.mapping || {};
             Object.keys(mapping).forEach(function (target) {
                 var spec = mapping[target];
-                addRow(typeof spec === 'string' ? spec : (spec.path || ''), target, spec);
+                addMapRow(card, typeof spec === 'string' ? spec : (spec.path || ''), target, spec);
             });
-            if (!Object.keys(mapping).length) addRow('', null, {});
-            refreshJson();
+            if (!Object.keys(mapping).length && action.type !== 'none') addMapRow(card, '', null, {});
+            (action.conditions || []).forEach(function (c) {
+                card.querySelector('.rw-condrows').appendChild(conditionRow(c));
+            });
+            typeSel.addEventListener('change', function () {
+                var old = readCard(card); old.type = typeSel.value; old.mapping = {};
+                var fresh = addAction(old);
+                actionsBox.insertBefore(fresh, card); card.remove(); renumber();
+            });
+            [key].forEach(function (n) { n.addEventListener('input', refreshJson); });
+            activeCard = card;
+            renumber();
+            return card;
         }
+
+        var initial = [];
+        try { initial = JSON.parse(panel.getAttribute('data-actions') || '[]'); } catch (e) {}
+        if (!initial.length) initial = [{key: 'step1', type: panel.getAttribute('data-action') || 'lead', enabled: true, mapping: {}}];
+        initial.forEach(addAction);
+        panel.querySelector('.rw-add-action').addEventListener('click', function () {
+            addAction({key: 'step' + (actionsBox.children.length + 1), type: 'task', enabled: true, mapping: {}});
+        });
+        panel.querySelector('.rw-save-actions').addEventListener('click', function () {
+            postForm(window.RW.saveActionsUrl, panel, {
+                id: panel.getAttribute('data-id'), actions: JSON.stringify(readActions())
+            }).then(function (res) {
+                showToast(res.success ? 'Pipeline saved (' + res.actions.length + ' actions).' : ('Save failed: ' + (res.error || 'unknown')));
+                if (res.success) panel.setAttribute('data-actions', JSON.stringify(res.actions));
+            }).catch(function () { showToast('Save failed — check your connection.'); });
+        });
+
         function showPayload(data) {
-            renderTree(treeBox, data, function (path) { addRow(path, null, {}); showToast('Added mapping for ' + path); });
+            renderTree(treeBox, data, function (path) {
+                if (activeCard) { addMapRow(activeCard, path, null, {}); showToast('Added mapping for ' + path); }
+            });
             fieldsBox.innerHTML = '';
             flatten(data).forEach(function (f) {
                 var btn = el('button', 'rw-field'); btn.type = 'button';
                 btn.appendChild(el('code', '', f.path));
                 btn.appendChild(el('span', '', f.type + ' · ' + f.sample));
-                btn.addEventListener('click', function () { addRow(f.path, null, {}); });
+                btn.addEventListener('click', function () { if (activeCard) addMapRow(activeCard, f.path, null, {}); });
                 fieldsBox.appendChild(btn);
             });
         }
-        loadMapping();
-        var condBox = panel.querySelector('.rw-condrows'), conds = [];
+        var condBox = panel.querySelector(':scope .rw-grid > div:last-child > .rw-condrows'), conds = [];
+        // Global conditions/dedupe section (endpoint level).
+        var globalCondBox = null;
+        panel.querySelectorAll('.rw-condrows').forEach(function (b) { if (!b.closest('.rw-action-card')) globalCondBox = b; });
         try { conds = JSON.parse(panel.getAttribute('data-conditions') || '[]'); } catch (e) {}
-        conds.forEach(function (c) { condBox.appendChild(conditionRow(c)); });
-        panel.querySelector('.rw-add-cond').addEventListener('click', function () { condBox.appendChild(conditionRow()); });
-        panel.querySelector('.rw-add-row').addEventListener('click', function () { addRow('', null, {}); });
-        actionSelect.addEventListener('change', loadMapping);
+        if (globalCondBox) {
+            conds.forEach(function (c) { globalCondBox.appendChild(conditionRow(c)); });
+            var addGlobal = panel.querySelector('.rw-add-cond');
+            if (addGlobal) addGlobal.addEventListener('click', function () { globalCondBox.appendChild(conditionRow()); });
+        }
         panel.querySelector('.rw-use-sample').addEventListener('click', function () { showPayload(window.RW.samplePayload); });
         panel.querySelector('.rw-payload-select').addEventListener('change', function (e) {
             if (!e.target.value) return;
             try { showPayload(JSON.parse(e.target.value)); } catch (err) { showToast('That payload is not JSON.'); }
         });
-        // Latest payload by default.
         var select = panel.querySelector('.rw-payload-select');
         if (select.options.length > 1) {
             try { showPayload(JSON.parse(select.options[1].value)); } catch (e) {}
         }
-        panel.querySelector('.rw-save-mapping').addEventListener('click', function () {
-            postForm(window.RW.saveMappingUrl, panel, {
-                id: panel.getAttribute('data-id'), action: actionSelect.value,
-                mapping: JSON.stringify(readMapping())
-            }).then(function (res) {
-                showToast(res.success ? 'Mapping saved.' : ('Save failed: ' + (res.error || 'unknown')));
-                if (res.success) panel.setAttribute('data-mapping', JSON.stringify(res.mapping));
-            }).catch(function () { showToast('Save failed — check your connection.'); });
-        });
         panel.querySelector('.rw-save-advanced').addEventListener('click', function () {
+            var out = [];
+            if (globalCondBox) globalCondBox.querySelectorAll('.rw-condrow').forEach(function (row) {
+                var path = row.querySelector('.rw-cond-path').value.trim();
+                if (path) out.push({path: path, op: row.querySelector('.rw-cond-op').value,
+                    value: row.querySelector('.rw-cond-value').value});
+            });
             postForm(window.RW.saveIncomingAdvancedUrl, panel, {
                 id: panel.getAttribute('data-id'),
-                conditions: JSON.stringify(readConditions(panel)),
+                conditions: JSON.stringify(out),
                 dedupe_path: dedupeInput.value.trim()
             }).then(function (res) {
                 showToast(res.success ? 'Conditions & dedupe saved.' : 'Save failed.');
             }).catch(function () { showToast('Save failed — check your connection.'); });
         });
-        // Capture mode polling.
         var timer = null, waiting = panel.querySelector('.rw-waiting');
         function stopCapture() {
             if (timer) clearInterval(timer);
@@ -738,6 +831,7 @@ window.RW = {
             }, 3000);
         });
     });
+
 
     // ---- outgoing subscription panels ----
     document.querySelectorAll('.rw-subscription').forEach(function (panel) {

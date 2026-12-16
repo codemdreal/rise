@@ -59,4 +59,9 @@ $lang["rw_incoming_payloads"] = "Incoming payloads";
 $lang["rw_all_endpoints"] = "All endpoints";
 $lang["rw_request_headers"] = "Request headers";
 
+$lang["rw_actions_pipeline"] = "Handlingspipeline";
+$lang["rw_pipeline_help"] = "(én webhook, mange poster — i rekkefølge, automatisk koblet)";
+$lang["rw_add_action"] = "Legg til handling";
+$lang["rw_save_pipeline"] = "Lagre pipeline";
+
 return $lang;
