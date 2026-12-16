@@ -856,19 +856,34 @@ window.RW = {
                 head.addEventListener('pointerdown', function (e) {
                     if (e.target.classList.contains('rw-port')) return;
                     e.preventDefault();
-                    selectNode(n.key);
-                    var sx = e.clientX, sy = e.clientY, ox = n.x, oy = n.y, moved = false;
+                    // Click vs drag: do NOT select/open the drawer on
+                    // pointerdown — selectNode() re-renders the nodes and
+                    // destroys this element, so the drag would move a
+                    // detached box. Select only on a click (pointerup
+                    // without passing the drag threshold).
+                    var sx = e.clientX, sy = e.clientY, ox = n.x, oy = n.y, dragging = false;
                     function move(ev) {
+                        if (!dragging && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
+                        if (!dragging) {
+                            dragging = true;
+                            selected = n.key; selectedWire = -1;
+                            nodesBox.querySelectorAll('.rw-node.sel').forEach(function (x) {
+                                x.classList.remove('sel');
+                            });
+                            box.classList.add('sel');
+                            box.style.zIndex = 5;
+                        }
                         n.x = Math.round(ox + (ev.clientX - sx) / view.scale);
                         n.y = Math.round(oy + (ev.clientY - sy) / view.scale);
-                        moved = true;
                         box.style.left = n.x + 'px'; box.style.top = n.y + 'px';
                         renderWires();
                     }
                     function up() {
                         document.removeEventListener('pointermove', move);
                         document.removeEventListener('pointerup', up);
-                        if (moved) markDirty();
+                        box.style.zIndex = '';
+                        if (dragging) { markDirty(); render(); }
+                        else selectNode(n.key);
                     }
                     document.addEventListener('pointermove', move);
                     document.addEventListener('pointerup', up);
@@ -1329,17 +1344,32 @@ window.RW = {
                 'The secret URL always applies. Add another check on top if you want.'));
             var sel = el('select', 'form-control');
             [['none', 'None — secret URL only'], ['bearer', 'Bearer token'], ['basic', 'Basic auth'],
-             ['apikey', 'API key header'], ['hmac', 'HMAC signature']].forEach(function (o) {
+             ['apikey', 'API key header'], ['hmac', 'HMAC signature'],
+             ['meta', 'Facebook / Meta webhook']].forEach(function (o) {
                 var opt = el('option', '', o[1]); opt.value = o[0];
                 if (auth.type === o[0]) opt.selected = true;
                 sel.appendChild(opt);
             });
             var fieldsBox = el('div'); fieldsBox.style.marginTop = '8px';
-            var credInput = null, firstInput = null, algoSel = null;
+            var credInput = null, firstInput = null, algoSel = null, verifyInput = null;
             function draw() {
-                fieldsBox.innerHTML = ''; credInput = null; firstInput = null; algoSel = null;
+                fieldsBox.innerHTML = ''; credInput = null; firstInput = null; algoSel = null; verifyInput = null;
                 var cfg = auth.config || {};
-                if (sel.value !== 'none') {
+                if (sel.value === 'meta') {
+                    fieldsBox.appendChild(el('p', 'text-muted',
+                        'In your Meta app dashboard → Webhooks, set the callback URL to this endpoint URL and paste the verify token below. Meta sends a GET verification handshake, then POSTs signed with your app secret (X-Hub-Signature-256). The flow runs once per entry[] item.'));
+                    verifyInput = el('input', 'form-control');
+                    verifyInput.placeholder = cfg.has_verify_token
+                        ? 'Verify token saved — leave blank to keep, or type a new one (Rotate generates one)'
+                        : 'Verify token (leave blank to auto-generate)';
+                    fieldsBox.appendChild(verifyInput);
+                    credInput = el('input', 'form-control'); credInput.type = 'password';
+                    credInput.placeholder = cfg.has_secret
+                        ? 'Meta app secret saved — leave blank to keep'
+                        : 'Meta app secret (App dashboard → Settings → Basic)';
+                    credInput.style.marginTop = '6px';
+                    fieldsBox.appendChild(credInput);
+                } else if (sel.value !== 'none') {
                     if (sel.value === 'basic' || sel.value === 'apikey' || sel.value === 'hmac') {
                         firstInput = el('input', 'form-control');
                         firstInput.placeholder = sel.value === 'basic' ? 'Username' : 'Header name';
@@ -1387,6 +1417,7 @@ window.RW = {
                     id: panel.getAttribute('data-id'), auth_type: sel.value,
                     config: JSON.stringify(config()),
                     credential: credInput ? credInput.value : '',
+                    verify_token: verifyInput ? verifyInput.value : '',
                     rotate: rotate ? 1 : ''
                 }).then(function (res) {
                     if (!res.success) { showToast('Save failed: ' + (res.error || '')); return; }
@@ -1395,7 +1426,9 @@ window.RW = {
                     showToast('Authorization saved (' + res.auth_type + ').');
                     if (res.generated_credential) {
                         out.innerHTML = '';
-                        out.appendChild(el('p', '', 'New credential — copy it now, it will not be shown again:'));
+                        out.appendChild(el('p', '', sel.value === 'meta'
+                            ? 'Verify token — copy it into your Meta app dashboard now, it will not be shown again:'
+                            : 'New credential — copy it now, it will not be shown again:'));
                         var inp = el('input', 'form-control'); inp.readOnly = true;
                         inp.value = res.generated_credential;
                         out.appendChild(inp);
@@ -1425,9 +1458,10 @@ window.RW = {
                     out.innerHTML = '';
                     out.appendChild(el('span', 'rw-node-badge on ' + (res.auth_ok ? 'ok' : 'err'),
                         res.auth_ok ? 'Auth OK' : ('Auth failed: ' + (res.error || ''))));
-                    if (sel.value === 'hmac') {
-                        out.appendChild(el('p', 'text-muted',
-                            'HMAC test needs a signature of the body — sign the sample payload with your secret and send it from your system, or check the receive log.'));
+                    if (sel.value === 'hmac' || sel.value === 'meta') {
+                        out.appendChild(el('p', 'text-muted', sel.value === 'meta'
+                            ? 'Meta signs each POST with X-Hub-Signature-256 using your app secret — use "Send test" in the Meta dashboard and check the receive log here.'
+                            : 'HMAC test needs a signature of the body — sign the sample payload with your secret and send it from your system, or check the receive log.'));
                     }
                 });
             });
