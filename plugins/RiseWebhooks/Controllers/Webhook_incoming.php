@@ -17,6 +17,33 @@ use RiseWebhooks\Libraries\Store;
  */
 class Webhook_incoming extends Controller {
 
+    /** Facebook/Meta verification handshake:
+     *  GET /webhook/in/{token}?hub.mode=subscribe&hub.verify_token=...&hub.challenge=...
+     *  Echoes the challenge as plain text when the verify token matches
+     *  the endpoint's Meta auth settings; 403 otherwise. */
+    public function verify($token = '') {
+        $store = new Store();
+        $endpoint = $store->findIncomingByToken($token);
+        if (!$endpoint || !$endpoint->enabled
+            || (isset($endpoint->auth_type) ? $endpoint->auth_type : 'none') !== 'meta') {
+            return $this->response->setStatusCode(403)
+                ->setHeader('Content-Type', 'text/plain')->setBody('Forbidden');
+        }
+        $config = isset($endpoint->auth_config) ? json_decode((string) $endpoint->auth_config, true) : array();
+        $challenge = Logic::metaVerifyChallenge($this->request->getGet(),
+            is_array($config) ? $config : array());
+        if ($challenge === null) {
+            $store->logIncoming($endpoint->id, json_encode($this->request->getGet()),
+                'Rejected: Meta verification failed', null, $this->request->getIPAddress());
+            return $this->response->setStatusCode(403)
+                ->setHeader('Content-Type', 'text/plain')->setBody('Verification failed');
+        }
+        $store->logIncoming($endpoint->id, json_encode($this->request->getGet()),
+            'Meta verification handshake OK', null, $this->request->getIPAddress());
+        return $this->response->setStatusCode(200)
+            ->setHeader('Content-Type', 'text/plain')->setBody($challenge);
+    }
+
     public function receive($token = '') {
         // Model ci_save() activity logging needs general/date_time helpers,
         // which App_Controller normally loads; this controller bypasses it.
@@ -73,8 +100,16 @@ class Webhook_incoming extends Controller {
             return $this->json(200, array('success' => true, 'action' => 'duplicate', 'message' => 'Duplicate payload ignored'));
         }
 
-        $run = Pipeline::run($endpoint, $payload);
-        $results = $run['results']; $created = $run['created'];
+        // Meta payloads carry entry[]: run the flow once per entry.
+        $payloads = $authType === 'meta' ? Logic::expandMetaEntries($payload) : array($payload);
+        $results = array(); $created = array();
+        foreach ($payloads as $onePayload) {
+            $run = Pipeline::run($endpoint, $onePayload);
+            $results = array_merge($results, $run['results']);
+            foreach ($run['created'] as $k => $ids) {
+                $created[$k] = array_merge(isset($created[$k]) ? $created[$k] : array(), $ids);
+            }
+        }
         $firstId = null;
         foreach ($created as $ids) { if ($ids) { $firstId = $ids[0]; break; } }
         $store->logIncoming($endpoint->id, $raw, Pipeline::summarize($results), $firstId,
@@ -89,7 +124,9 @@ class Webhook_incoming extends Controller {
             if (isset($results[0]['id'])) { $body['id'] = $results[0]['id']; }
             if (!empty($results[0]['error'])) { $body['error'] = $results[0]['error']; }
         }
-        return $this->json($anyCreated ? 201 : ($anyError ? 422 : 200), $body);
+        // Meta retries anything that is not HTTP 200, so always ack 200 there.
+        $status = $authType === 'meta' ? 200 : ($anyCreated ? 201 : ($anyError ? 422 : 200));
+        return $this->json($status, $body);
     }
 
     private function json($status, array $body) {
