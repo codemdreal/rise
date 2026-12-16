@@ -3,7 +3,8 @@
 Custom SIP trunk calling inside the CRM.
 
 ## Features
-- Admin connects a SIP trunk: name, host, port, username, password (AES-256-GCM encrypted at rest, key in `writable/sip_calling.key`), caller ID, transport UDP/TCP/TLS, codecs, SIP domain/realm, WebSocket (WSS) URL, STUN.
+- Admin connects a SIP trunk: name, host, port, username, password (AES-256-GCM encrypted at rest, key in `writable/sip_calling.key`), caller ID, transport UDP/TCP/TLS, codecs, DTMF mode, channels, registration, SIP domain/realm, WebSocket (WSS) URL, STUN.
+- The Callix trunk is prefilled (host 123.0.31.250, port 5060, UDP, username/caller ID 09644661205, codecs G.711a,G.711u,G.729, DTMF RFC2833, 3 channels, registration on) — the admin only enters the SIP password and saves. Saved values always override the defaults.
 - Test connection: server-side DNS + TCP/TLS connect or UDP SIP OPTIONS, plus a browser registration test.
 - Permissions: role permission "Can use calling (SIP softphone)" (Settings > Roles > Permissions) and per-user override (inherit / allow / deny; deny wins; admins always allowed) in Settings > Plugins > SIP Calling.
 - Browser softphone (JsSIP/WebRTC) on every CRM page for permitted users: floating button, full dial pad (long-press 0 for +), DTMF during a call, mute, hang up, call timer.

@@ -25,6 +25,7 @@ sip_row(app_lang('enable_calling'),
 
 <div class="card mt15"><div class="card-header"><h4><?php echo app_lang('sip_trunk'); ?></h4></div>
 <div class="card-body">
+<?php if (empty($trunk['has_password'])) { ?><div class="alert alert-info" role="alert"><?php echo app_lang('sip_prefilled_hint'); ?></div><?php } ?>
 <?php
 sip_row(app_lang('trunk_name'), '<input type="text" class="form-control" name="trunk_name" value="' . $esc($trunk['name']) . '" placeholder="Callix">');
 sip_row(app_lang('sip_host'), '<input type="text" class="form-control" name="trunk_host" value="' . $esc($trunk['host']) . '" placeholder="sip.example.com">',
@@ -32,7 +33,7 @@ sip_row(app_lang('sip_host'), '<input type="text" class="form-control" name="tru
 sip_row(app_lang('sip_port'), '<input type="number" class="form-control" name="trunk_port" value="' . (int) $trunk['port'] . '" min="1" max="65535">');
 sip_row(app_lang('sip_username'), '<input type="text" class="form-control" name="trunk_username" value="' . $esc($trunk['username']) . '" autocomplete="off">');
 sip_row(app_lang('sip_password'),
-    '<input type="password" class="form-control" name="trunk_password" value="" autocomplete="new-password" placeholder="' . ($trunk['has_password'] ? '•••••••• (saved — leave blank to keep)' : '') . '">',
+    '<input type="password" class="form-control" name="trunk_password" value="" autocomplete="new-password" placeholder="' . ($trunk['has_password'] ? '•••••••• (saved — leave blank to keep)' : app_lang('sip_password_placeholder')) . '">',
     app_lang('sip_password_hint'));
 sip_row(app_lang('caller_id'), '<input type="text" class="form-control" name="trunk_caller_id" value="' . $esc($trunk['caller_id']) . '" placeholder="+8801XXXXXXXXX">',
     app_lang('caller_id_hint'));
@@ -41,8 +42,20 @@ foreach (array('udp' => 'UDP', 'tcp' => 'TCP', 'tls' => 'TLS') as $v => $label) 
     $transport_opts .= '<option value="' . $v . '"' . ($trunk['transport'] === $v ? ' selected' : '') . '>' . $label . '</option>';
 }
 sip_row(app_lang('sip_transport'), '<select class="form-control" name="trunk_transport">' . $transport_opts . '</select>');
-sip_row(app_lang('sip_codecs'), '<input type="text" class="form-control" name="trunk_codecs" value="' . $esc($trunk['codecs']) . '" placeholder="opus,PCMU,PCMA">',
+sip_row(app_lang('sip_codecs'), '<input type="text" class="form-control" name="trunk_codecs" value="' . $esc($trunk['codecs']) . '" placeholder="G.711a,G.711u,G.729">',
     app_lang('sip_codecs_hint'));
+$dtmf_opts = '';
+foreach (array('RFC2833', 'SIP INFO', 'In-band') as $v) {
+    $dtmf_opts .= '<option value="' . $v . '"' . (($trunk['dtmf'] ?? 'RFC2833') === $v ? ' selected' : '') . '>' . $v . '</option>';
+}
+sip_row(app_lang('sip_dtmf'), '<select class="form-control" name="trunk_dtmf">' . $dtmf_opts . '</select>');
+sip_row(app_lang('sip_channels'), '<input type="number" class="form-control" name="trunk_channels" value="' . (int) ($trunk['channels'] ?? 3) . '" min="1" max="100">',
+    app_lang('sip_channels_hint'));
+$reg = !empty($trunk['registration']);
+sip_row(app_lang('sip_registration'),
+    '<select class="form-control" name="trunk_registration">'
+    . '<option value="1"' . ($reg ? ' selected' : '') . '>' . app_lang('sip_registration_yes') . '</option>'
+    . '<option value="0"' . (!$reg ? ' selected' : '') . '>' . app_lang('sip_registration_no') . '</option></select>');
 sip_row(app_lang('sip_domain'), '<input type="text" class="form-control" name="trunk_domain" value="' . $esc($trunk['domain']) . '" placeholder="sip.example.com">',
     app_lang('sip_domain_hint'));
 sip_row(app_lang('sip_websocket_url'), '<input type="text" class="form-control" name="trunk_websocket_url" value="' . $esc($trunk['websocket_url']) . '" placeholder="wss://sip.example.com:8089/ws">',

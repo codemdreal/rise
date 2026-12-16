@@ -70,18 +70,49 @@ class Store {
     }
 
     /* ---------- trunk config ---------- */
+    /**
+     * Prefilled Callix trunk defaults (from the provider SIP details), so the
+     * admin only has to enter the password. A saved non-empty value always
+     * wins over these defaults.
+     */
+    public static function defaults() {
+        return array(
+            'name' => 'Callix',
+            'host' => '123.0.31.250',
+            'port' => 5060,
+            'username' => '09644661205',
+            'caller_id' => '09644661205',
+            'transport' => 'udp',
+            'codecs' => 'G.711a,G.711u,G.729',
+            'dtmf' => 'RFC2833',
+            'channels' => 3,
+            'registration' => true,
+            'domain' => '123.0.31.250',
+            'websocket_url' => '',
+            'stun' => 'stun:stun.l.google.com:19302',
+        );
+    }
+    private function pref($key, $default) {
+        $v = $this->get($key, '');
+        return $v !== '' ? $v : (string) $default;
+    }
     public function trunk($withPassword = false) {
+        $d = self::defaults();
+        $reg = $this->get('trunk_registration', '');
         $t = array(
-            'name' => $this->get('trunk_name', ''),
-            'host' => $this->get('trunk_host', ''),
-            'port' => (int) $this->get('trunk_port', '5060'),
-            'username' => $this->get('trunk_username', ''),
-            'caller_id' => $this->get('trunk_caller_id', ''),
-            'transport' => $this->get('trunk_transport', 'udp'),
-            'codecs' => $this->get('trunk_codecs', 'opus,PCMU,PCMA'),
-            'domain' => $this->get('trunk_domain', ''),
+            'name' => $this->pref('trunk_name', $d['name']),
+            'host' => $this->pref('trunk_host', $d['host']),
+            'port' => (int) $this->pref('trunk_port', $d['port']),
+            'username' => $this->pref('trunk_username', $d['username']),
+            'caller_id' => $this->pref('trunk_caller_id', $d['caller_id']),
+            'transport' => $this->pref('trunk_transport', $d['transport']),
+            'codecs' => $this->pref('trunk_codecs', $d['codecs']),
+            'dtmf' => $this->pref('trunk_dtmf', $d['dtmf']),
+            'channels' => (int) $this->pref('trunk_channels', $d['channels']),
+            'registration' => $reg === '' ? $d['registration'] : $reg === '1',
+            'domain' => $this->pref('trunk_domain', $d['domain']),
             'websocket_url' => $this->get('trunk_websocket_url', ''),
-            'stun' => $this->get('trunk_stun', 'stun:stun.l.google.com:19302'),
+            'stun' => $this->pref('trunk_stun', $d['stun']),
             'has_password' => $this->get('trunk_password_enc', '') !== '',
         );
         if ($withPassword) $t['password'] = $this->decrypt($this->get('trunk_password_enc', ''));
@@ -95,6 +126,9 @@ class Store {
         foreach ($map as $k => $sk) if (array_key_exists($k, $in)) $this->set($sk, trim((string) $in[$k]));
         if (isset($in['port'])) $this->set('trunk_port', (string) max(1, min(65535, (int) $in['port'])));
         if (isset($in['transport'])) $this->set('trunk_transport', in_array($in['transport'], array('udp', 'tcp', 'tls'), true) ? $in['transport'] : 'udp');
+        if (isset($in['dtmf'])) $this->set('trunk_dtmf', in_array($in['dtmf'], array('RFC2833', 'SIP INFO', 'In-band'), true) ? $in['dtmf'] : 'RFC2833');
+        if (isset($in['channels'])) $this->set('trunk_channels', (string) max(1, min(100, (int) $in['channels'])));
+        if (array_key_exists('registration', $in)) $this->set('trunk_registration', $in['registration'] ? '1' : '0');
         if (!empty($in['password'])) $this->set('trunk_password_enc', $this->encrypt((string) $in['password']));
     }
 

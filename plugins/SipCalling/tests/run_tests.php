@@ -39,5 +39,15 @@ check('clean +880 number', Store::cleanNumber('+880 1712-345 678') === '+8801712
 check('clean local number', Store::cleanNumber('(01712) 345.678') === '01712345678');
 check('clean strips letters', Store::cleanNumber('call 123') === '123');
 
+// Prefilled Callix trunk defaults (admin only enters the password)
+$d = Store::defaults();
+check('default trunk name Callix', $d['name'] === 'Callix');
+check('default host', $d['host'] === '123.0.31.250' && $d['domain'] === '123.0.31.250');
+check('default port/transport', $d['port'] === 5060 && $d['transport'] === 'udp');
+check('default username/caller', $d['username'] === '09644661205' && $d['caller_id'] === '09644661205');
+check('default codecs', $d['codecs'] === 'G.711a,G.711u,G.729');
+check('default dtmf/channels/registration', $d['dtmf'] === 'RFC2833' && $d['channels'] === 3 && $d['registration'] === true);
+check('no default password', !isset($d['password']));
+
 echo "\n$pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

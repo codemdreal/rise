@@ -26,7 +26,7 @@ $lang["caller_id"] = "Caller ID";
 $lang["caller_id_hint"] = "Number shown to the person you call (must be allowed by the provider).";
 $lang["sip_transport"] = "Transport";
 $lang["sip_codecs"] = "Codecs";
-$lang["sip_codecs_hint"] = "Preferred order, comma separated. Browser calls use opus/PCMU/PCMA.";
+$lang["sip_codecs_hint"] = "Preferred order, comma separated, as given by the provider (G.711a = PCMA, G.711u = PCMU).";
 $lang["sip_domain"] = "SIP domain / realm";
 $lang["sip_domain_hint"] = "Usually the same as the host. Used in the SIP address sip:username@domain.";
 $lang["sip_websocket_url"] = "WebSocket URL (WSS)";
@@ -61,5 +61,14 @@ $lang["status"] = "Status";
 $lang["duration"] = "Duration";
 $lang["no_calls_yet"] = "No calls yet.";
 $lang["no_phone_number"] = "No phone number saved for this contact.";
+
+$lang["sip_dtmf"] = "DTMF";
+$lang["sip_channels"] = "Channels";
+$lang["sip_channels_hint"] = "Number of simultaneous calls allowed on this trunk.";
+$lang["sip_registration"] = "Registration";
+$lang["sip_registration_yes"] = "Yes - registers to provider";
+$lang["sip_registration_no"] = "No";
+$lang["sip_prefilled_hint"] = "Callix trunk details are prefilled. Enter the SIP password, then save.";
+$lang["sip_password_placeholder"] = "Enter the Callix SIP password";
 
 return $lang;

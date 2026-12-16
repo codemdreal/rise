@@ -47,6 +47,9 @@ class Sip_calling extends Security_Controller {
                 'domain' => $t['domain'],
                 'stun' => $t['stun'],
                 'codecs' => $t['codecs'],
+                'dtmf' => $t['dtmf'],
+                'channels' => $t['channels'],
+                'registration' => $t['registration'],
                 'configured' => (bool) ($t['websocket_url'] && $t['username'] && $t['password']),
             ));
         } catch (\Throwable $e) { return $this->json(array('error' => $e->getMessage()), 403); }
