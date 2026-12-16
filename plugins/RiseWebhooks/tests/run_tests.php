@@ -257,5 +257,43 @@ check('auth ip blocks bearer', !Logic::verifyIncomingAuth('bearer',
 $authCfg = Logic::sanitizeAuthConfig('apikey', array('header' => 'Bad Header!', 'ip_allowlist' => "203.0.113.10, junk, 10.0.0.0/8"));
 check('sanitize auth config', $authCfg['header'] === 'X-Api-Key' && count($authCfg['ip_allowlist']) === 2);
 
+// Facebook/Meta webhook auth + handshake + entry[] expansion
+$metaBody = '{"object":"page","entry":[{"id":"123","time":1700000000,"messaging":[{"sender":{"id":"u1"},"message":{"text":"hi"}}]},{"id":"456","changes":[{"field":"leadgen","value":{"leadgen_id":"99"}}]}]}';
+$metaCfg = array('secret' => 'appsecret', 'verify_token_hash' => hash('sha256', 'vtok'));
+check('meta signature-256 ok', Logic::verifyIncomingAuth('meta', $metaCfg, null,
+    array('x-hub-signature-256' => 'sha256=' . hash_hmac('sha256', $metaBody, 'appsecret')),
+    $metaBody, '1.2.3.4')[0]);
+check('meta signature-256 tampered', !Logic::verifyIncomingAuth('meta', $metaCfg, null,
+    array('x-hub-signature-256' => 'sha256=' . hash_hmac('sha256', $metaBody, 'appsecret')),
+    '{"object":"page","entry":[]}', '1.2.3.4')[0]);
+check('meta signature missing', !Logic::verifyIncomingAuth('meta', $metaCfg, null,
+    array(), $metaBody, '1.2.3.4')[0]);
+check('meta sha1 fallback ok', Logic::verifyIncomingAuth('meta', $metaCfg, null,
+    array('x-hub-signature' => 'sha1=' . hash_hmac('sha1', $metaBody, 'appsecret')),
+    $metaBody, '1.2.3.4')[0]);
+check('meta handshake ok', Logic::metaVerifyChallenge(
+    array('hub_mode' => 'subscribe', 'hub_verify_token' => 'vtok', 'hub_challenge' => '1158201444'),
+    $metaCfg) === '1158201444');
+check('meta handshake dotted keys', Logic::metaVerifyChallenge(
+    array('hub.mode' => 'subscribe', 'hub.verify_token' => 'vtok', 'hub.challenge' => '42'),
+    $metaCfg) === '42');
+check('meta handshake bad token', Logic::metaVerifyChallenge(
+    array('hub_mode' => 'subscribe', 'hub_verify_token' => 'wrong', 'hub_challenge' => '42'),
+    $metaCfg) === null);
+check('meta handshake bad mode', Logic::metaVerifyChallenge(
+    array('hub_mode' => 'unsubscribe', 'hub_verify_token' => 'vtok', 'hub_challenge' => '42'),
+    $metaCfg) === null);
+$entries = Logic::expandMetaEntries(json_decode($metaBody, true));
+check('meta entries expanded', count($entries) === 2
+    && $entries[0]['object'] === 'page' && $entries[0]['id'] === '123'
+    && $entries[0]['_meta']['entry_id'] === '123'
+    && Logic::dig($entries[0], 'messaging.0.message.text') === 'hi'
+    && Logic::dig($entries[1], 'changes.0.value.leadgen_id') === '99'
+    && !isset($entries[0]['entry']));
+check('meta entries passthrough', Logic::expandMetaEntries(array('a' => 1)) === array(array('a' => 1)));
+$metaSan = Logic::sanitizeAuthConfig('meta', array('secret' => 's', 'verify_token_hash' => 'nothex'));
+check('meta sanitize drops bad hash', $metaSan['secret'] === 's' && !isset($metaSan['verify_token_hash']));
+check('meta in auth types', in_array('meta', Logic::authTypes(), true));
+
 echo "\n$pass passed, $fail failed\n";
 exit($fail ? 1 : 0);
