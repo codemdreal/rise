@@ -4,10 +4,12 @@ $sip_csrf_name = function_exists('csrf_token') ? csrf_token() : 'rise_csrf_token
 $sip_csrf_hash = function_exists('csrf_hash') ? csrf_hash() : '';
 ?>
 <style>
-#sip-fab{position:fixed;right:22px;bottom:22px;z-index:1050;width:56px;height:56px;border-radius:50%;border:0;background:#0f766e;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.28);cursor:pointer;display:flex;align-items:center;justify-content:center}
+#sip-fab{position:fixed;right:20px;bottom:86px;z-index:1050;width:56px;height:56px;border-radius:50%;border:0;background:#0f766e;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.28);cursor:grab;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
+#sip-fab.dragging{cursor:grabbing;opacity:.92}
+@media(max-width:767px){#sip-fab{bottom:calc(var(--mobile-bottom-menu-height,64px) + 82px)}}
 #sip-fab .dot{position:absolute;top:2px;right:2px;width:13px;height:13px;border-radius:50%;background:#9ca3af;border:2px solid #fff}
 #sip-fab.online .dot{background:#22c55e}#sip-fab.ringing .dot{background:#f59e0b}
-#sip-panel{position:fixed;right:22px;bottom:90px;z-index:1050;width:320px;max-width:calc(100vw - 32px);background:#fff;color:#111827;border:1px solid #e5e7eb;border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.30);display:none;overflow:hidden;font-family:inherit}
+#sip-panel{position:fixed;right:20px;bottom:154px;z-index:1050;width:320px;max-width:calc(100vw - 32px);background:#fff;color:#111827;border:1px solid #e5e7eb;border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.30);display:none;overflow:hidden;font-family:inherit}
 #sip-panel.open{display:block}
 #sip-panel .head{background:#0f766e;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
 #sip-panel .head b{font-size:15px}#sip-status{font-size:12px;opacity:.92}
@@ -126,7 +128,71 @@ function press(d){
 }
 $('sip-clear-btn').addEventListener('click',function(){numEl.value=numEl.value.slice(0,-1);numEl.focus();});
 numEl.addEventListener('keydown',function(e){if(e.key==='Enter')startCall();});
-fab.addEventListener('click',function(){panel.classList.toggle('open');if(panel.classList.contains('open'))numEl.focus();});
+/* draggable fab: drag to move (position remembered), plain click opens dialer, double-click resets */
+var FAB_KEY='sip-fab-position-v1',suppressClickUntil=0;
+function clampFab(left,top){
+  left=Math.max(8,Math.min(left,window.innerWidth-fab.offsetWidth-8));
+  top=Math.max(8,Math.min(top,window.innerHeight-fab.offsetHeight-8));
+  return{left:left,top:top};
+}
+function placeFab(left,top){
+  var c=clampFab(left,top);
+  fab.style.left=c.left+'px';fab.style.top=c.top+'px';fab.style.right='auto';fab.style.bottom='auto';
+  return c;
+}
+function positionPanel(){
+  if(!panel.classList.contains('open'))return;
+  var r=fab.getBoundingClientRect(),pw=panel.offsetWidth,ph=panel.offsetHeight;
+  var left=Math.max(8,Math.min(r.right-pw,window.innerWidth-pw-8));
+  var top=r.top-ph-12;
+  if(top<8)top=Math.min(r.bottom+12,window.innerHeight-ph-8);
+  panel.style.left=left+'px';panel.style.top=Math.max(8,top)+'px';panel.style.right='auto';panel.style.bottom='auto';
+}
+try{
+  var saved=JSON.parse(localStorage.getItem(FAB_KEY)||'null');
+  if(saved&&typeof saved.left==='number'&&typeof saved.top==='number')placeFab(saved.left,saved.top);
+}catch(e){}
+var drag=null;
+fab.addEventListener('pointerdown',function(e){
+  var r=fab.getBoundingClientRect();
+  drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,left:r.left,top:r.top,moved:false};
+  try{fab.setPointerCapture(e.pointerId);}catch(err){}
+});
+fab.addEventListener('pointermove',function(e){
+  if(!drag||e.pointerId!==drag.id)return;
+  var dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
+  if(!drag.moved&&Math.hypot(dx,dy)<6)return;
+  drag.moved=true;fab.classList.add('dragging');
+  placeFab(drag.left+dx,drag.top+dy);positionPanel();
+  e.preventDefault();
+});
+function endDrag(e){
+  if(!drag||e.pointerId!==drag.id)return;
+  var wasDrag=drag.moved;drag=null;fab.classList.remove('dragging');
+  if(wasDrag){
+    suppressClickUntil=Date.now()+350;
+    var r=fab.getBoundingClientRect();
+    try{localStorage.setItem(FAB_KEY,JSON.stringify({left:r.left,top:r.top}));}catch(err){}
+    positionPanel();
+  }
+}
+fab.addEventListener('pointerup',endDrag);
+fab.addEventListener('pointercancel',endDrag);
+fab.addEventListener('dblclick',function(){
+  try{localStorage.removeItem(FAB_KEY);}catch(e){}
+  fab.style.left='';fab.style.top='';fab.style.right='';fab.style.bottom='';
+  panel.style.left='';panel.style.top='';panel.style.right='';panel.style.bottom='';
+  positionPanel();toast('Call button position reset.');
+});
+window.addEventListener('resize',function(){
+  if(fab.style.left){var r=fab.getBoundingClientRect();placeFab(r.left,r.top);}
+  positionPanel();
+});
+fab.addEventListener('click',function(){
+  if(Date.now()<suppressClickUntil)return;
+  panel.classList.toggle('open');positionPanel();
+  if(panel.classList.contains('open'))numEl.focus();
+});
 
 function ring(on){
   fab.classList.toggle('ringing',on);
@@ -165,7 +231,7 @@ function callUi(active){
 
 function bindSession(sess,dir,number,name){
   session=sess;direction=dir;callStartedAt=Date.now();answeredAt=null;muted=false;
-  callUi(true);panel.classList.add('open');
+  callUi(true);panel.classList.add('open');positionPanel();
   post('/log_start',{direction:dir,number:number,contact_name:name||'',context_type:pendingContext.type,context_id:pendingContext.id})
     .then(function(r){logId=r.id||null;});
   sess.on('progress',function(){setStatus('Ringing…',true);});
@@ -276,10 +342,10 @@ function initUa(){
 initUa();
 
 window.SipCalling={
-  open:function(){panel.classList.add('open');numEl.focus();},
+  open:function(){panel.classList.add('open');positionPanel();numEl.focus();},
   dial:function(number,name,ctxType,ctxId){
     pendingContext={name:name||'',type:ctxType||'',id:ctxId||0};
-    numEl.value=number||'';panel.classList.add('open');
+    numEl.value=number||'';panel.classList.add('open');positionPanel();
     startCall();
   },
   isRegistered:function(){return !!(ua&&ua.isRegistered());}
