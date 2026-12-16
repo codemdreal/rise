@@ -1,0 +1,65 @@
+# Rise Webhooks
+
+Incoming + outgoing webhooks for Rise CRM. Admin UI: **Settings → Webhooks**
+(`/webhooks_settings`). Install + activate in **Settings → Plugins**
+(purchase-code field can be left empty).
+
+## Incoming webhooks
+
+1. Settings → Webhooks → *Incoming webhooks* → name it, pick an action
+   (create lead / client / task / ticket, or log only), optionally set a
+   field mapping, **Create endpoint**.
+2. Copy the URL shown once: `https://intern.digi5.net/webhook/in/whin_...`
+   (only the token hash is stored — treat the URL as a secret).
+3. POST JSON to it from Zapier / Make / n8n / a form / anything:
+
+```bash
+curl -X POST https://intern.digi5.net/webhook/in/YOUR_TOKEN \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Acme Ltd","phone":"+8801...","website":"acme.example"}'
+```
+
+Response: `201 {"success":true,"action":"lead","id":123}`.
+Invalid token → `401`, disabled endpoint → `403`, missing required field → `422`.
+
+**Field mapping** (optional JSON, CRM field : payload dot-path):
+
+```json
+{"company_name":"name","phone":"contact.phone","city":"address.city"}
+```
+
+With no mapping, same-name fields are used plus aliases
+(`name` → company_name/title, `message`/`note` → description).
+Every payload is logged (Settings → Webhooks → *Recent incoming payloads*).
+
+Allowed fields per action — lead/client: company_name, address, city, state,
+zip, country, website, phone, currency (+ lead_status_id, lead_source_id,
+owner_id for leads); task: title, description, project_id, assigned_to,
+deadline, start_date, status_id, priority_id, points, labels, milestone_id;
+ticket: title, client_id, project_id, ticket_type_id, assigned_to, status, labels.
+
+## Outgoing webhooks
+
+1. Settings → Webhooks → *Outgoing webhooks* → name, target URL, tick events,
+   **Create subscription**. Copy the signing secret (`whsec_...`).
+2. Events: `project|task|client|lead|invoice|ticket` ×
+   `created|updated|deleted|status_changed`, plus `payment.received`.
+3. Use **Test ping** to verify your receiver.
+
+Delivery: `POST` JSON
+
+```json
+{"event":"lead.created","id":123,"data":{...},"occurred_at":"2026-12-16T01:00:00+00:00","source":"rise-crm"}
+```
+
+Headers: `X-Rise-Event`, `X-Rise-Delivery`,
+`X-Rise-Signature: sha256=HMAC_SHA256(secret, raw body)`.
+Verify the signature against the raw request body before trusting a payload.
+
+Failures (non-2xx or timeout) retry after 1m, 5m, 30m, 2h, 12h
+(6 attempts total), driven by the RISE cron. Every attempt is in the
+*Recent deliveries* log. Disable or delete a subscription any time.
+
+Events fire from RISE's data hooks, so changes made in the UI, via the
+REST API plugin, via MCP, or by an incoming webhook all trigger outgoing
+webhooks the same way.
