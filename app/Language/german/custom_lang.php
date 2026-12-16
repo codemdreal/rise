@@ -2,4 +2,6 @@
 
 $lang["example"] = "Example";
 
+$lang["signin_to_your_account"] = "Melden Sie sich bei Ihrem Konto an";
+
 return $lang;

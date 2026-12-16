@@ -1,14 +1,14 @@
-<div class="card mb15">
-    <div class="card-header text-center">
+<div class="card auth-card mb15">
+    <div class="card-header auth-head text-center">
         <?php if (get_setting("show_logo_in_signin_page") === "yes") { ?>
-            <img class="p20 mw100p" src="<?php echo get_logo_url(); ?>" />
+            <img class="auth-logo" src="<?php echo get_logo_url(); ?>" />
         <?php } else { ?>
-            <h2><?php echo app_lang('reset_password'); ?></h2>
+            <h1 class="auth-title"><?php echo app_lang('reset_password'); ?></h1>
         <?php } ?>
     </div>
-    <div class="card-body p30 rounded-bottom">
+    <div class="card-body auth-body">
         <?php echo form_open("signin/do_reset_password", array("id" => "reset-password-form", "class" => "general-form", "role" => "form")); ?>
-        <div class="form-group">
+        <div class="form-group auth-field">
             <input type="hidden" name="key" value="<?php echo isset($key) ? $key : ''; ?>" />
             <label for="password" class=""><?php echo app_lang('password'); ?></label>
             <div class="">
@@ -26,7 +26,7 @@
                 ?>
             </div>
         </div>
-        <div class="form-group">
+        <div class="form-group auth-field">
             <label for="retype_password" class=""><?php echo app_lang('retype_password'); ?></label>
             <div class="">
                 <?php
@@ -44,7 +44,7 @@
         </div>
         <?php echo view("signin/re_captcha"); ?>
         <div class="form-group mb0">
-            <button class="w-100 btn btn-lg btn-primary btn-block" type="submit"><?php echo app_lang('reset_password'); ?></button>
+            <button class="w-100 btn auth-btn" type="submit"><?php echo app_lang('reset_password'); ?></button>
         </div>
         <?php echo form_close(); ?>
     </div>
