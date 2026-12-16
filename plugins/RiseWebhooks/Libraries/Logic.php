@@ -605,7 +605,7 @@ class Logic {
      * Bearer/API-key/basic-password stored as sha256 hash; HMAC secret
      * stored in config (needed to verify, same as outgoing secrets).
      * Optional IP allowlist (exact IPs or IPv4 CIDR) on top of any type. */
-    public static function authTypes() { return array('none', 'bearer', 'basic', 'apikey', 'hmac'); }
+    public static function authTypes() { return array('none', 'bearer', 'basic', 'apikey', 'hmac', 'meta'); }
 
     public static function sanitizeAuthConfig($type, $cfg) {
         $cfg = is_array($cfg) ? $cfg : array();
@@ -623,6 +623,15 @@ class Logic {
             $out['algo'] = in_array(isset($cfg['algo']) ? $cfg['algo'] : 'sha256', array('sha256', 'sha512', 'sha1'), true)
                 ? $cfg['algo'] : 'sha256';
             if (!empty($cfg['secret'])) { $out['secret'] = mb_substr((string) $cfg['secret'], 0, 200); }
+        }
+        if ($type === 'meta') {
+            // Facebook/Meta: app secret (needed to verify
+            // X-Hub-Signature-256) + verify token stored as sha256 hash.
+            if (!empty($cfg['secret'])) { $out['secret'] = mb_substr((string) $cfg['secret'], 0, 200); }
+            if (!empty($cfg['verify_token_hash'])
+                && preg_match('/^[a-f0-9]{64}$/', (string) $cfg['verify_token_hash'])) {
+                $out['verify_token_hash'] = (string) $cfg['verify_token_hash'];
+            }
         }
         $ips = array();
         $rawIps = isset($cfg['ip_allowlist']) ? $cfg['ip_allowlist'] : array();
@@ -699,7 +708,67 @@ class Logic {
             return hash_equals($expected, strtolower(trim($given)))
                 ? array(true, null) : array(false, 'Invalid signature');
         }
+        if ($type === 'meta') {
+            $secret = isset($config['secret']) ? (string) $config['secret'] : '';
+            if ($secret === '') { return array(false, 'Meta app secret not configured'); }
+            if (!empty($h['x-hub-signature-256'])) {
+                $given = preg_replace('/^sha256=/i', '', $h['x-hub-signature-256']);
+                $expected = hash_hmac('sha256', (string) $rawBody, $secret);
+                return hash_equals($expected, strtolower(trim($given)))
+                    ? array(true, null) : array(false, 'Invalid X-Hub-Signature-256');
+            }
+            if (!empty($h['x-hub-signature'])) {
+                $given = preg_replace('/^sha1=/i', '', $h['x-hub-signature']);
+                $expected = hash_hmac('sha1', (string) $rawBody, $secret);
+                return hash_equals($expected, strtolower(trim($given)))
+                    ? array(true, null) : array(false, 'Invalid X-Hub-Signature');
+            }
+            return array(false, 'Missing X-Hub-Signature-256 header');
+        }
         return array(false, 'Unknown auth type');
+    }
+
+    /** Facebook/Meta GET verification handshake. $params: query params
+     *  (hub_mode / hub.mode etc. — PHP converts dots to underscores).
+     *  Returns the hub.challenge string to echo, or null to reject. */
+    public static function metaVerifyChallenge(array $params, array $config) {
+        $mode = isset($params['hub_mode']) ? $params['hub_mode']
+            : (isset($params['hub.mode']) ? $params['hub.mode'] : '');
+        $token = isset($params['hub_verify_token']) ? $params['hub_verify_token']
+            : (isset($params['hub.verify_token']) ? $params['hub.verify_token'] : '');
+        $challenge = isset($params['hub_challenge']) ? $params['hub_challenge']
+            : (isset($params['hub.challenge']) ? $params['hub.challenge'] : '');
+        $hash = isset($config['verify_token_hash']) ? (string) $config['verify_token_hash'] : '';
+        if ($mode !== 'subscribe' || $token === '' || $challenge === '' || $hash === '') {
+            return null;
+        }
+        return hash_equals($hash, hash('sha256', (string) $token)) ? (string) $challenge : null;
+    }
+
+    /** Expand a Meta payload into one payload per entry[] item, so the
+     *  flow runs once per entry. Each item is merged over the top level
+     *  (object etc.) and keeps messaging/changes/leadgen fields, so
+     *  mapping can use {{ $json.messaging.0.message.text }} style paths
+     *  (numeric segments) or loop_path "changes". Non-Meta payloads
+     *  return a single-element list unchanged. */
+    public static function expandMetaEntries(array $payload) {
+        if (empty($payload['entry']) || !is_array($payload['entry'])) {
+            return array($payload);
+        }
+        $base = $payload;
+        unset($base['entry']);
+        $out = array();
+        foreach (array_slice(array_values($payload['entry']), 0, 100) as $entry) {
+            if (!is_array($entry)) { continue; }
+            $merged = array_merge($base, $entry);
+            $merged['_meta'] = array(
+                'object' => isset($payload['object']) ? $payload['object'] : null,
+                'entry_id' => isset($entry['id']) ? $entry['id'] : null,
+                'entry_time' => isset($entry['time']) ? $entry['time'] : null,
+            );
+            $out[] = $merged;
+        }
+        return $out ? $out : array($payload);
     }
 
     /** ---- Visual flow builder (n8n-style canvas) ----
