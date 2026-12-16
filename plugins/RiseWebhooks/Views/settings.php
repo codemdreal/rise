@@ -71,6 +71,30 @@ details.rw-json summary{cursor:pointer;color:#6d28d9;font-size:12.5px;font-weigh
 .rw-action-card.off{opacity:.55;border-left-color:#9ca3af}
 .rw-action-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .rw-step{width:26px;height:26px;border-radius:50%;background:#6d28d9;color:#fff;font-weight:700;text-align:center;line-height:26px;font-size:13px}
+
+.rw-chip{display:inline-flex;align-items:center;gap:6px;background:#f3efff;border:1px solid #ddd0fb;color:#4c1d95;border-radius:999px;padding:4px 10px;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;cursor:grab;user-select:none}
+.rw-chip:active{cursor:grabbing}.rw-chip:hover{border-color:#6d28d9}
+.rw-chip .t{color:#8a8a94;font-family:inherit}
+.rw-fields{display:flex;flex-wrap:wrap;gap:6px}
+.rw-target{border:1px solid #e7e7ee;border-radius:10px;padding:9px 11px;margin-bottom:8px;background:#fff;transition:border-color .12s,background .12s}
+.rw-target.mapped{border-color:#c4b5fd;background:#faf8ff}
+.rw-target.drop{border-color:#6d28d9;background:#f3efff;box-shadow:0 0 0 2px #ddd0fb inset}
+.rw-target label{font-size:12.5px;font-weight:600;color:#33333c;margin:0 0 5px;display:flex;justify-content:space-between}
+.rw-target label code{color:#9ca3af;font-weight:400}
+.rw-expr{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:#fafafc}
+.rw-expr:focus{background:#fff;border-color:#6d28d9;box-shadow:0 0 0 2px #ede9fe}
+.rw-preview{font-size:12.5px;color:#0f766e;margin-top:5px;word-break:break-all}
+.rw-preview:before{content:'= ';color:#9ca3af}
+.rw-preview.empty{color:#b6b6bf}
+.rw-clear{border:0;background:none;color:#9ca3af;cursor:pointer;font-size:15px;line-height:1;padding:0 2px}
+.rw-clear:hover{color:#b91c1c}
+.rw-step-preview{display:none;margin-top:10px}
+.rw-step-preview.open{display:block}
+.rw-step-preview .rw-pre{max-height:200px}
+.rw-status-ok{color:#15803d;font-weight:700}.rw-status-err{color:#b91c1c;font-weight:700}.rw-status-skip{color:#b45309;font-weight:700}
+.rw-drag-hint{font-size:12px;color:#8a8a94;margin:6px 0 10px}
+.rw-tree .rw-key[draggable="true"]{cursor:grab}
+.rw-adv summary{cursor:pointer;color:#8a8a94;font-size:11.5px;margin-top:5px}
 .rw-pre{background:#16161a;color:#e7e7ee;border-radius:10px;padding:12px;font-size:12px;max-height:260px;overflow:auto;white-space:pre-wrap;word-break:break-all}
 </style>
 <div id="page-content" class="page-wrapper clearfix">
@@ -216,9 +240,11 @@ details.rw-json summary{cursor:pointer;color:#6d28d9;font-size:12.5px;font-weigh
                                     <button type="button" class="btn btn-default btn-sm rw-capture-stop" style="margin-left:auto">Stop</button></div>
                                 <div class="rw-grid">
                                     <div>
-                                        <h5><?php echo $esc($t('rw_received_data', 'Received data')); ?> <small class="text-muted"><?php echo $esc($t('rw_click_field', '(click a field to map it)')); ?></small></h5>
+                                        <h5><?php echo $esc($t('rw_received_data', 'Received data')); ?> <small class="text-muted"><?php echo $esc($t('rw_click_field', '(drag a field to map it)')); ?></small></h5>
                                         <div class="rw-tree rw-tree-box"><span class="text-muted"><?php echo $esc($t('rw_no_payload_yet', 'No payload yet — capture test data, pick a recent payload, or use the sample.')); ?></span></div>
                                         <h5 style="margin-top:14px"><?php echo $esc($t('rw_fields', 'Fields')); ?></h5>
+                                        <input type="text" class="form-control rw-field-search" placeholder="<?php echo $esc($t('rw_search_fields', 'Search fields…')); ?>" style="margin-bottom:8px">
+                                        <p class="rw-drag-hint"><?php echo $esc($t('rw_drag_hint', 'Drag a field onto a CRM field, or click it to insert {{ $json.… }} into the focused field.')); ?></p>
                                         <div class="rw-fields"></div>
                                     </div>
                                     <div>
@@ -491,7 +517,15 @@ window.RW = {
                     det.appendChild(sum); det.appendChild(build(v, p)); li.appendChild(det);
                 } else {
                     var k = el('span', 'rw-key', key);
-                    k.title = 'Click to map ' + p;
+                    k.title = 'Drag or click to map ' + p;
+                    if (onPick) {
+                        k.draggable = true;
+                        k.addEventListener('dragstart', function (e) {
+                            e.dataTransfer.setData('text/rw-path', p);
+                            e.dataTransfer.setData('text/plain', '{{ $json.' + p + ' }}');
+                            e.dataTransfer.effectAllowed = 'copy';
+                        });
+                    }
                     if (onPick) k.addEventListener('click', function () { onPick(p); });
                     li.appendChild(k);
                     li.appendChild(el('span', 'rw-type', ' ' + typeOf(v) + '  '));
@@ -585,42 +619,68 @@ window.RW = {
         return out;
     }
 
-    // ---- incoming endpoint panels (multi-action pipeline) ----
+    // ---- incoming endpoint panels (n8n-style visual mapper + pipeline) ----
+    function digJs(data, path) {
+        var cur = data;
+        String(path).split('.').forEach(function (part) {
+            cur = (cur && typeof cur === 'object' && part in cur) ? cur[part] : null;
+        });
+        return (cur === null || typeof cur === 'object') ? null : cur;
+    }
+    var EXPR_RE = /\{\{\s*\$(json|steps?)(?:\.([A-Za-z0-9_\-\.]+)|\[\s*['"]([^'"]+)['"]\s*\])?\s*\}\}/g;
+    function resolveExpr(data, expr, steps) {
+        expr = String(expr || '').trim();
+        var single = expr.match(/^\{\{\s*\$(json|steps?)(?:\.([A-Za-z0-9_\-\.]+)|\[\s*['"]([^'"]+)['"]\s*\])?\s*\}\}$/);
+        function val(m) {
+            var path = m[2] || m[3] || '';
+            if (m[1] === 'json') return path ? digJs(data, path) : null;
+            var key = path.split('.')[0];
+            return (steps && key in steps) ? steps[key] : null;
+        }
+        if (single) return val(single);
+        return expr.replace(EXPR_RE, function () {
+            var v = val(Array.prototype.slice.call(arguments, 0, 4));
+            return v === null ? '' : String(v);
+        }).replace(/\{\{.*?\}\}/g, '').trim();
+    }
+
     document.querySelectorAll('.rw-endpoint').forEach(function (panel) {
         var treeBox = panel.querySelector('.rw-tree-box'),
             fieldsBox = panel.querySelector('.rw-fields'),
+            searchBox = panel.querySelector('.rw-field-search'),
             actionsBox = panel.querySelector('.rw-actions'),
             jsonBox = panel.querySelector('.rw-mapping-json'),
             dedupeInput = panel.querySelector('.rw-dedupe'),
-            activeCard = null;
+            currentPayload = null, lastExprInput = null, allFields = [];
         dedupeInput.value = panel.getAttribute('data-dedupe') || '';
         var TYPES = ['lead', 'client', 'project', 'task', 'ticket', 'none'];
 
-        function renumber() {
-            actionsBox.querySelectorAll('.rw-action-card').forEach(function (card, i) {
-                card.querySelector('.rw-step').textContent = i + 1;
+        function stepPlaceholders(beforeCard) {
+            var steps = {};
+            actionsBox.querySelectorAll('.rw-action-card').forEach(function (card) {
+                if (card === beforeCard) return;
+                if (beforeCard && !(card.compareDocumentPosition(beforeCard) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+                var key = card.querySelector('.rw-act-key').value.trim(),
+                    type = card.querySelector('.rw-act-type').value;
+                if (key) steps[key] = '(' + key + ' id)';
+                if (type && type !== 'none') steps[type] = '(' + type + ' id)';
             });
-            refreshJson();
+            return steps;
         }
         function readCard(card) {
             var mapping = {};
-            card.querySelectorAll('.rw-maprows > div').forEach(function (wrap) {
-                var target = wrap.querySelector('.rw-map-target').value,
-                    path = wrap.querySelector('.rw-map-path').value.trim(),
-                    fromStep = wrap.querySelector('.rw-map-from').value.trim(),
-                    def = wrap.querySelector('.rw-map-default').value,
-                    concat = wrap.querySelector('.rw-map-concat').value.split(',')
-                        .map(function (x) { return x.trim(); }).filter(Boolean),
-                    sep = wrap.querySelector('.rw-map-sep').value;
-                if (!target || (!path && !fromStep && !def && !concat.length)) return;
-                if (fromStep || def || concat.length) {
-                    var spec = {};
-                    if (path) spec.path = path;
-                    if (fromStep) spec.from_step = fromStep;
+            card.querySelectorAll('.rw-target').forEach(function (row) {
+                var target = row.getAttribute('data-field'),
+                    expr = row.querySelector('.rw-expr').value.trim(),
+                    def = row.querySelector('.rw-map-default').value;
+                if (!expr && !def) return;
+                var single = expr.match(/^\{\{\s*\$json\.([A-Za-z0-9_\-\.]+)\s*\}\}$/);
+                if (single && !def) { mapping[target] = single[1]; }
+                else if (expr) {
+                    var spec = {expression: expr};
                     if (def) spec.default = def;
-                    if (concat.length) { spec.concat = concat; spec.separator = sep; }
                     mapping[target] = spec;
-                } else { mapping[target] = path; }
+                } else { mapping[target] = {default: def}; }
             });
             var conds = [];
             card.querySelectorAll('.rw-condrow').forEach(function (row) {
@@ -641,50 +701,146 @@ window.RW = {
         }
         function refreshJson() { jsonBox.textContent = JSON.stringify(readActions(), null, 2); }
 
-        function addMapRow(card, path, target, spec) {
-            spec = (spec && typeof spec === 'object') ? spec : {};
-            var rowsBox = card.querySelector('.rw-maprows');
-            var wrap = el('div');
-            var row = el('div', 'rw-maprow');
-            var input = el('input', 'form-control rw-map-path');
-            input.placeholder = 'incoming.path'; input.value = path || spec.path || '';
-            var sel = el('select', 'form-control rw-map-target');
-            var fields = window.RW.targetFields[card.querySelector('.rw-act-type').value] || {};
-            Object.keys(fields).forEach(function (f) {
-                var opt = el('option', '', fields[f] + ' (' + f + ')');
-                opt.value = f; if (f === target) opt.selected = true;
-                sel.appendChild(opt);
+        function previewCard(card) {
+            var action = readCard(card), steps = stepPlaceholders(card),
+                data = {}, box = card.querySelector('.rw-step-preview'),
+                pre = box.querySelector('.rw-pre'), status = box.querySelector('.rw-step-status');
+            var payload = currentPayload || {};
+            var loopNote = '';
+            if (action.loop_path) {
+                var raw = digJs(payload, action.loop_path);
+                var rawArr = action.loop_path.split('.').reduce(function (c, k) {
+                    return (c && typeof c === 'object') ? c[k] : null;
+                }, payload);
+                if (Array.isArray(rawArr)) {
+                    loopNote = ' × ' + rawArr.length + ' items';
+                    if (rawArr.length && typeof rawArr[0] === 'object') {
+                        payload = Object.assign({}, payload, rawArr[0]);
+                    }
+                } else { loopNote = ' (loop path is not an array!)'; }
+            }
+            Object.keys(action.mapping).forEach(function (target) {
+                var spec = action.mapping[target], v;
+                if (typeof spec === 'string') v = digJs(payload, spec);
+                else {
+                    v = spec.expression ? resolveExpr(payload, spec.expression, steps) : null;
+                    if ((v === null || v === '') && spec.default) v = spec.default;
+                }
+                if (v !== null && v !== '') data[target] = v;
             });
-            var del = el('button', 'btn btn-default btn-sm', '×'); del.type = 'button';
-            del.addEventListener('click', function () { wrap.remove(); refreshJson(); });
-            row.append(input, el('span', 'arrow', '→'), sel, del);
-            var tr = el('div', 'rw-transform');
-            tr.style.gridTemplateColumns = '1fr 1fr 1fr 60px';
-            var from = el('input', 'form-control rw-map-from');
-            from.placeholder = 'From earlier step key (e.g. client)'; from.value = spec.from_step || '';
-            var def = el('input', 'form-control rw-map-default');
-            def.placeholder = 'Default (optional)'; def.value = spec.default || '';
-            var concat = el('input', 'form-control rw-map-concat');
-            concat.placeholder = 'Concat: first, last'; concat.value = (spec.concat || []).join(', ');
-            var sep = el('input', 'form-control rw-map-sep');
-            sep.placeholder = 'Sep'; sep.value = spec.separator !== undefined ? spec.separator : ' ';
-            [input, from, def, concat, sep].forEach(function (n) { n.addEventListener('input', refreshJson); });
-            sel.addEventListener('change', refreshJson);
-            tr.append(from, def, concat, sep);
-            wrap.append(row, tr);
-            rowsBox.appendChild(wrap);
+            if (!data.client_id && steps.client) data.client_id = steps.client;
+            if (!data.project_id && steps.project) data.project_id = steps.project;
+            var required = {lead: 'company_name', client: 'company_name', task: 'title', project: 'title', ticket: 'title'}[action.type];
+            var condOk = true;
+            action.conditions.forEach(function (c) {
+                var actual = digJs(payload, c.path), expected = c.value, ok;
+                if (c.op === 'exists') ok = actual !== null && actual !== '';
+                else if (c.op === 'not_exists') ok = actual === null || actual === '';
+                else if (c.op === 'not_equals') ok = String(actual) !== expected;
+                else if (c.op === 'contains') ok = actual !== null && String(actual).toLowerCase().indexOf(expected.toLowerCase()) >= 0;
+                else if (c.op === 'gt') ok = Number(actual) > Number(expected);
+                else if (c.op === 'lt') ok = Number(actual) < Number(expected);
+                else ok = String(actual) === expected;
+                if (!ok) condOk = false;
+            });
+            if (!action.enabled) status.innerHTML = '<span class="rw-status-skip">Disabled</span>';
+            else if (action.type === 'none') status.innerHTML = '<span class="rw-status-skip">Log only</span>';
+            else if (!condOk) status.innerHTML = '<span class="rw-status-skip">Skipped — conditions not matched</span>';
+            else if (required && !data[required]) status.innerHTML = '<span class="rw-status-err">Missing required: ' + required + '</span>';
+            else status.innerHTML = '<span class="rw-status-ok">Would create ' + action.type + loopNote + '</span>';
+            pre.textContent = JSON.stringify(data, null, 2);
+            return data;
+        }
+        function updateCard(card) {
+            var steps = stepPlaceholders(card);
+            card.querySelectorAll('.rw-target').forEach(function (row) {
+                var expr = row.querySelector('.rw-expr').value.trim(),
+                    def = row.querySelector('.rw-map-default').value,
+                    prev = row.querySelector('.rw-preview');
+                row.classList.toggle('mapped', !!expr);
+                var v = expr ? resolveExpr(currentPayload || {}, expr, steps) : null;
+                if ((v === null || v === '') && def) v = def;
+                prev.textContent = (v === null || v === '') ? '—' : String(v);
+                prev.classList.toggle('empty', v === null || v === '');
+            });
+            previewCard(card);
             refreshJson();
+        }
+        function updateAll() {
+            actionsBox.querySelectorAll('.rw-action-card').forEach(updateCard);
+        }
+        function renumber() {
+            actionsBox.querySelectorAll('.rw-action-card').forEach(function (card, i) {
+                card.querySelector('.rw-step').textContent = i + 1;
+            });
+            updateAll();
+        }
+        function insertChip(input, path) {
+            var chip = '{{ $json.' + path + ' }}';
+            var start = input.selectionStart, end = input.selectionEnd;
+            if (start !== null && start !== undefined && document.activeElement === input) {
+                input.value = input.value.slice(0, start) + chip + input.value.slice(end);
+                input.selectionStart = input.selectionEnd = start + chip.length;
+            } else {
+                input.value = input.value.trim() ? input.value.trim() + ' ' + chip : chip;
+            }
+            input.dispatchEvent(new Event('input', {bubbles: true}));
+            input.focus();
+        }
+
+        function targetRow(card, field, label, spec) {
+            var row = el('div', 'rw-target'); row.setAttribute('data-field', field);
+            var lab = el('label');
+            lab.appendChild(el('span', '', label));
+            var right = el('span');
+            right.appendChild(el('code', '', field));
+            var clear = el('button', 'rw-clear', '×'); clear.type = 'button'; clear.title = 'Clear mapping';
+            right.appendChild(clear); lab.appendChild(right);
+            var input = el('input', 'form-control rw-expr');
+            input.placeholder = 'Drop a field here, or type {{ $json.… }} / plain text';
+            var defValue = '';
+            if (typeof spec === 'string' && spec) input.value = '{{ $json.' + spec + ' }}';
+            else if (spec && typeof spec === 'object') {
+                if (spec.expression) input.value = spec.expression;
+                else if (spec.from_step) input.value = '{{ $steps.' + spec.from_step + ' }}';
+                else if (spec.concat && spec.concat.length) {
+                    input.value = spec.concat.map(function (p) { return '{{ $json.' + p + ' }}'; })
+                        .join(spec.separator !== undefined ? spec.separator : ' ');
+                } else if (spec.path) input.value = '{{ $json.' + spec.path + ' }}';
+                defValue = spec.default || '';
+            }
+            var prev = el('div', 'rw-preview empty', '—');
+            var adv = el('details', 'rw-adv');
+            adv.appendChild(el('summary', '', 'Default value'));
+            var def = el('input', 'form-control rw-map-default');
+            def.placeholder = 'Used when the expression is empty'; def.value = defValue;
+            adv.appendChild(def);
+            if (defValue) adv.open = true;
+            input.addEventListener('focus', function () { lastExprInput = input; });
+            input.addEventListener('input', function () { updateCard(card); });
+            def.addEventListener('input', function () { updateCard(card); });
+            clear.addEventListener('click', function () { input.value = ''; def.value = ''; updateCard(card); });
+            ['dragenter', 'dragover'].forEach(function (ev) {
+                row.addEventListener(ev, function (e) { e.preventDefault(); row.classList.add('drop'); });
+            });
+            row.addEventListener('dragleave', function () { row.classList.remove('drop'); });
+            row.addEventListener('drop', function (e) {
+                e.preventDefault(); row.classList.remove('drop');
+                var path = e.dataTransfer.getData('text/rw-path');
+                if (path) { lastExprInput = input; insertChip(input, path); }
+            });
+            row.append(lab, input, prev, adv);
+            return row;
         }
 
         function addAction(action) {
             action = action || {type: 'task', enabled: true, mapping: {}, conditions: []};
             var card = el('div', 'rw-action-card' + (action.enabled === false ? ' off' : ''));
-            card.addEventListener('click', function () { activeCard = card; });
             var head = el('div', 'rw-action-head');
             head.appendChild(el('span', 'rw-step', '1'));
             var typeSel = el('select', 'form-control rw-act-type'); typeSel.style.width = 'auto';
             TYPES.forEach(function (t) {
-                var opt = el('option', '', 'Create ' + t); opt.value = t;
+                var opt = el('option', '', t === 'none' ? 'Log only' : 'Create ' + t); opt.value = t;
                 if (action.type === t) opt.selected = true;
                 typeSel.appendChild(opt);
             });
@@ -692,26 +848,41 @@ window.RW = {
             key.placeholder = 'step key (e.g. client)'; key.style.width = '150px'; key.value = action.key || '';
             var enLabel = el('label', '', ' Enabled ');
             var en = el('input', 'rw-act-enabled'); en.type = 'checkbox'; en.checked = action.enabled !== false;
-            en.addEventListener('change', function () { card.classList.toggle('off', !en.checked); refreshJson(); });
+            en.addEventListener('change', function () { card.classList.toggle('off', !en.checked); updateCard(card); });
             enLabel.prepend(en);
             var up = el('button', 'btn btn-default btn-sm', '↑'); up.type = 'button';
             var down = el('button', 'btn btn-default btn-sm', '↓'); down.type = 'button';
+            var testBtn = el('button', 'btn btn-default btn-sm', '▶ Test step'); testBtn.type = 'button';
             var del = el('button', 'btn btn-danger btn-sm', 'Delete'); del.type = 'button';
             up.addEventListener('click', function () { if (card.previousElementSibling) actionsBox.insertBefore(card, card.previousElementSibling); renumber(); });
             down.addEventListener('click', function () { if (card.nextElementSibling) actionsBox.insertBefore(card.nextElementSibling, card); renumber(); });
             del.addEventListener('click', function () { card.remove(); renumber(); });
-            head.append(typeSel, key, enLabel, up, down, del);
+            testBtn.addEventListener('click', function () {
+                var box = card.querySelector('.rw-step-preview');
+                box.classList.add('open'); previewCard(card);
+                showToast('Test preview updated from the current payload.');
+            });
+            head.append(typeSel, key, enLabel, up, down, testBtn, del);
             card.appendChild(head);
             var loopWrap = el('div', 'form-group');
             var loop = el('input', 'form-control rw-act-loop');
             loop.placeholder = 'Loop over array path (optional, e.g. items — one record per item)';
             loop.value = action.loop_path || '';
-            loop.addEventListener('input', refreshJson);
+            loop.addEventListener('input', function () { updateCard(card); });
             loopWrap.appendChild(loop); card.appendChild(loopWrap);
-            card.appendChild(el('div', 'rw-maprows'));
-            var addRowBtn = el('button', 'btn btn-default btn-sm', '+ Add mapping'); addRowBtn.type = 'button';
-            addRowBtn.addEventListener('click', function () { addMapRow(card, '', null, {}); });
-            card.appendChild(addRowBtn);
+            var targets = el('div', 'rw-targets');
+            var fields = window.RW.targetFields[action.type] || {};
+            Object.keys(fields).forEach(function (f) {
+                targets.appendChild(targetRow(card, f, fields[f], (action.mapping || {})[f]));
+            });
+            if (!Object.keys(fields).length) {
+                targets.appendChild(el('p', 'text-muted', 'Log only — payload is stored, no record created.'));
+            }
+            card.appendChild(targets);
+            var previewBox = el('div', 'rw-step-preview open');
+            previewBox.appendChild(el('div', 'rw-step-status'));
+            previewBox.appendChild(el('pre', 'rw-pre', '{}'));
+            card.appendChild(previewBox);
             var condTitle = el('h5', '', 'Step conditions'); condTitle.style.marginTop = '12px';
             card.appendChild(condTitle);
             card.appendChild(el('div', 'rw-condrows'));
@@ -721,12 +892,6 @@ window.RW = {
             });
             card.appendChild(addCondBtn);
             actionsBox.appendChild(card);
-            var mapping = action.mapping || {};
-            Object.keys(mapping).forEach(function (target) {
-                var spec = mapping[target];
-                addMapRow(card, typeof spec === 'string' ? spec : (spec.path || ''), target, spec);
-            });
-            if (!Object.keys(mapping).length && action.type !== 'none') addMapRow(card, '', null, {});
             (action.conditions || []).forEach(function (c) {
                 card.querySelector('.rw-condrows').appendChild(conditionRow(c));
             });
@@ -735,8 +900,7 @@ window.RW = {
                 var fresh = addAction(old);
                 actionsBox.insertBefore(fresh, card); card.remove(); renumber();
             });
-            [key].forEach(function (n) { n.addEventListener('input', refreshJson); });
-            activeCard = card;
+            key.addEventListener('input', updateAll);
             renumber();
             return card;
         }
@@ -757,23 +921,48 @@ window.RW = {
             }).catch(function () { showToast('Save failed — check your connection.'); });
         });
 
-        function showPayload(data) {
-            renderTree(treeBox, data, function (path) {
-                if (activeCard) { addMapRow(activeCard, path, null, {}); showToast('Added mapping for ' + path); }
-            });
+        function renderFields() {
+            var q = (searchBox.value || '').toLowerCase();
             fieldsBox.innerHTML = '';
-            flatten(data).forEach(function (f) {
-                var btn = el('button', 'rw-field'); btn.type = 'button';
-                btn.appendChild(el('code', '', f.path));
-                btn.appendChild(el('span', '', f.type + ' · ' + f.sample));
-                btn.addEventListener('click', function () { if (activeCard) addMapRow(activeCard, f.path, null, {}); });
-                fieldsBox.appendChild(btn);
+            allFields.filter(function (f) {
+                return !q || f.path.toLowerCase().indexOf(q) >= 0 || String(f.sample).toLowerCase().indexOf(q) >= 0;
+            }).forEach(function (f) {
+                var chip = el('span', 'rw-chip');
+                chip.draggable = true;
+                chip.title = f.path + ' = ' + f.sample;
+                chip.appendChild(el('span', '', f.path));
+                chip.appendChild(el('span', 't', f.type));
+                chip.addEventListener('dragstart', function (e) {
+                    e.dataTransfer.setData('text/rw-path', f.path);
+                    e.dataTransfer.setData('text/plain', '{{ $json.' + f.path + ' }}');
+                    e.dataTransfer.effectAllowed = 'copy';
+                });
+                chip.addEventListener('click', function () {
+                    var input = (lastExprInput && panel.contains(lastExprInput)) ? lastExprInput
+                        : panel.querySelector('.rw-target .rw-expr');
+                    if (input) insertChip(input, f.path);
+                    else showToast('Add an action first, then click a field.');
+                });
+                fieldsBox.appendChild(chip);
             });
+            if (!allFields.length) fieldsBox.appendChild(el('span', 'text-muted', 'No fields yet.'));
         }
-        var condBox = panel.querySelector(':scope .rw-grid > div:last-child > .rw-condrows'), conds = [];
-        // Global conditions/dedupe section (endpoint level).
+        if (searchBox) searchBox.addEventListener('input', renderFields);
+
+        function showPayload(data) {
+            currentPayload = data;
+            renderTree(treeBox, data, function (path) {
+                var input = (lastExprInput && panel.contains(lastExprInput)) ? lastExprInput
+                    : panel.querySelector('.rw-target .rw-expr');
+                if (input) insertChip(input, path);
+            });
+            allFields = flatten(data);
+            renderFields();
+            updateAll();
+        }
         var globalCondBox = null;
         panel.querySelectorAll('.rw-condrows').forEach(function (b) { if (!b.closest('.rw-action-card')) globalCondBox = b; });
+        var conds = [];
         try { conds = JSON.parse(panel.getAttribute('data-conditions') || '[]'); } catch (e) {}
         if (globalCondBox) {
             conds.forEach(function (c) { globalCondBox.appendChild(conditionRow(c)); });
@@ -788,6 +977,8 @@ window.RW = {
         var select = panel.querySelector('.rw-payload-select');
         if (select.options.length > 1) {
             try { showPayload(JSON.parse(select.options[1].value)); } catch (e) {}
+        } else {
+            showPayload(window.RW.samplePayload);
         }
         panel.querySelector('.rw-save-advanced').addEventListener('click', function () {
             var out = [];
@@ -831,7 +1022,6 @@ window.RW = {
             }, 3000);
         });
     });
-
 
     // ---- outgoing subscription panels ----
     document.querySelectorAll('.rw-subscription').forEach(function (panel) {
