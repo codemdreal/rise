@@ -41,6 +41,22 @@ class Webhook_incoming extends Controller {
             $raw = json_encode($payload);
         }
 
+        // Authorization (Bearer/Basic/API key/HMAC + IP allowlist).
+        $authType = isset($endpoint->auth_type) ? $endpoint->auth_type : 'none';
+        $authConfig = isset($endpoint->auth_config) ? json_decode((string) $endpoint->auth_config, true) : null;
+        $reqHeaders = array();
+        foreach ($this->request->headers() as $hn => $hv) {
+            $reqHeaders[strtolower((string) $hn)] = method_exists($hv, 'getValueLine') ? $hv->getValueLine() : (string) $hv;
+        }
+        list($authOk, $authError) = Logic::verifyIncomingAuth($authType,
+            is_array($authConfig) ? $authConfig : array(),
+            isset($endpoint->auth_secret_hash) ? $endpoint->auth_secret_hash : null,
+            $reqHeaders, $raw, $this->request->getIPAddress());
+        if (!$authOk) {
+            $store->logIncoming($endpoint->id, $raw, 'Rejected: ' . $authError, null, $this->request->getIPAddress());
+            return $this->json(401, array('success' => false, 'error' => $authError));
+        }
+
         $headers = array();
         foreach ($this->request->headers() as $name => $header) {
             $headers[$name] = method_exists($header, 'getValueLine') ? $header->getValueLine() : (string) $header;

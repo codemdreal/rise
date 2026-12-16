@@ -439,21 +439,63 @@ class Logic {
         foreach ($actions as $i => $a) {
             if (!is_array($a)) { continue; }
             $type = isset($a['type']) ? (string) $a['type'] : 'none';
-            if (!array_key_exists($type, self::incomingActions())) { continue; }
+            if ($type === 'log') { $type = 'none'; }
+            if (!array_key_exists($type, self::incomingActions())
+                && !in_array($type, array('trigger', 'event_trigger', 'condition', 'http', 'transform'), true)) { continue; }
             $key = isset($a['key']) ? preg_replace('/[^A-Za-z0-9_\-]/', '', (string) $a['key']) : '';
             if ($key === '' || isset($seen[$key])) { $key = 'step' . ($i + 1); }
             while (isset($seen[$key])) { $key .= '_'; }
             $seen[$key] = true;
             $loop = isset($a['loop_path']) ? trim((string) $a['loop_path']) : '';
             if ($loop !== '' && !preg_match('/^[A-Za-z0-9_\-\.]+$/', $loop)) { $loop = ''; }
-            $out[] = array(
+            $node = array(
                 'key' => $key, 'type' => $type,
+                'label' => isset($a['label']) ? mb_substr(trim((string) $a['label']), 0, 80) : '',
+                'x' => isset($a['x']) ? max(-2000, min(6000, (int) $a['x'])) : 0,
+                'y' => isset($a['y']) ? max(-2000, min(6000, (int) $a['y'])) : 0,
                 'enabled' => !isset($a['enabled']) || (bool) $a['enabled'],
                 'loop_path' => $loop,
                 'mapping' => self::sanitizeMapping(isset($a['mapping']) && is_array($a['mapping']) ? $a['mapping'] : array(), $type),
                 'conditions' => self::sanitizeConditions(isset($a['conditions']) ? $a['conditions'] : array()),
             );
-            if (count($out) >= 20) { break; }
+            if ($type === 'http') {
+                $cfg = isset($a['config']) && is_array($a['config']) ? $a['config'] : array();
+                $headers = array();
+                if (!empty($cfg['headers']) && is_array($cfg['headers'])) {
+                    foreach ($cfg['headers'] as $hn => $hv) {
+                        if (preg_match('/^[A-Za-z0-9\-]+$/', (string) $hn)) {
+                            $headers[$hn] = mb_substr(str_replace(array("\r", "\n"), '', (string) $hv), 0, 500);
+                        }
+                    }
+                }
+                $authType = isset($cfg['auth_type']) && in_array($cfg['auth_type'], array('none', 'bearer', 'basic', 'apikey', 'hmac'), true)
+                    ? $cfg['auth_type'] : 'none';
+                $node['config'] = array(
+                    'auth_type' => $authType,
+                    'auth_credential' => mb_substr((string) (isset($cfg['auth_credential']) ? $cfg['auth_credential'] : ''), 0, 500),
+                    'auth_header' => preg_match('/^[A-Za-z0-9\-]+$/', (string) (isset($cfg['auth_header']) ? $cfg['auth_header'] : 'X-Api-Key'))
+                        ? (string) (isset($cfg['auth_header']) ? $cfg['auth_header'] : 'X-Api-Key') : 'X-Api-Key',
+                    'auth_username' => mb_substr(trim((string) (isset($cfg['auth_username']) ? $cfg['auth_username'] : '')), 0, 120),
+                    'url' => mb_substr(trim((string) (isset($cfg['url']) ? $cfg['url'] : '')), 0, 1000),
+                    'method' => in_array(strtoupper((string) (isset($cfg['method']) ? $cfg['method'] : 'POST')), array('GET', 'POST', 'PUT', 'PATCH', 'DELETE'), true)
+                        ? strtoupper((string) (isset($cfg['method']) ? $cfg['method'] : 'POST')) : 'POST',
+                    'body' => mb_substr((string) (isset($cfg['body']) ? $cfg['body'] : ''), 0, 5000),
+                    'headers' => $headers,
+                );
+            }
+            if ($type === 'transform') {
+                $cfg = isset($a['config']) && is_array($a['config']) ? $a['config'] : array();
+                $map = array();
+                foreach ((isset($cfg['mapping']) && is_array($cfg['mapping']) ? $cfg['mapping'] : array()) as $outField => $expr) {
+                    $outField = preg_replace('/[^A-Za-z0-9_\-\.]/', '', (string) $outField);
+                    if ($outField !== '') { $map[$outField] = self::sanitizeExpression((string) $expr); }
+                    if (count($map) >= 40) { break; }
+                }
+                $node['config'] = array('mapping' => $map,
+                    'keep_original' => !empty($cfg['keep_original']));
+            }
+            $out[] = $node;
+            if (count($out) >= 40) { break; }
         }
         return $out;
     }
@@ -556,6 +598,294 @@ class Logic {
         return $out;
     }
 
+
+
+    /** ---- Incoming endpoint authorization ----
+     * Types: none (secret URL only), bearer, basic, apikey, hmac.
+     * Bearer/API-key/basic-password stored as sha256 hash; HMAC secret
+     * stored in config (needed to verify, same as outgoing secrets).
+     * Optional IP allowlist (exact IPs or IPv4 CIDR) on top of any type. */
+    public static function authTypes() { return array('none', 'bearer', 'basic', 'apikey', 'hmac'); }
+
+    public static function sanitizeAuthConfig($type, $cfg) {
+        $cfg = is_array($cfg) ? $cfg : array();
+        $out = array();
+        if ($type === 'apikey') {
+            $h = trim((string) (isset($cfg['header']) ? $cfg['header'] : 'X-Api-Key'));
+            $out['header'] = preg_match('/^[A-Za-z0-9\-]+$/', $h) ? $h : 'X-Api-Key';
+        }
+        if ($type === 'basic') {
+            $out['username'] = mb_substr(trim((string) (isset($cfg['username']) ? $cfg['username'] : '')), 0, 120);
+        }
+        if ($type === 'hmac') {
+            $h = trim((string) (isset($cfg['header']) ? $cfg['header'] : 'X-Signature'));
+            $out['header'] = preg_match('/^[A-Za-z0-9\-]+$/', $h) ? $h : 'X-Signature';
+            $out['algo'] = in_array(isset($cfg['algo']) ? $cfg['algo'] : 'sha256', array('sha256', 'sha512', 'sha1'), true)
+                ? $cfg['algo'] : 'sha256';
+            if (!empty($cfg['secret'])) { $out['secret'] = mb_substr((string) $cfg['secret'], 0, 200); }
+        }
+        $ips = array();
+        $rawIps = isset($cfg['ip_allowlist']) ? $cfg['ip_allowlist'] : array();
+        if (is_string($rawIps)) { $rawIps = preg_split('/[\s,]+/', $rawIps); }
+        foreach ((array) $rawIps as $ip) {
+            $ip = trim((string) $ip);
+            if ($ip === '') { continue; }
+            if (filter_var($ip, FILTER_VALIDATE_IP)) { $ips[] = $ip; continue; }
+            if (preg_match('#^(\d{1,3}(?:\.\d{1,3}){3})/(\d{1,2})$#', $ip, $m)
+                && filter_var($m[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) && (int) $m[2] <= 32) {
+                $ips[] = $ip;
+            }
+        }
+        $out['ip_allowlist'] = array_slice(array_values(array_unique($ips)), 0, 50);
+        return $out;
+    }
+
+    public static function ipAllowed($ip, array $allowlist) {
+        if (!$allowlist) { return true; }
+        foreach ($allowlist as $entry) {
+            if ($entry === $ip) { return true; }
+            if (strpos($entry, '/') !== false) {
+                list($net, $bits) = explode('/', $entry);
+                $ipLong = ip2long((string) $ip); $netLong = ip2long($net);
+                if ($ipLong === false || $netLong === false) { continue; }
+                $bits = (int) $bits;
+                $mask = $bits === 0 ? 0 : (-1 << (32 - $bits));
+                if (($ipLong & $mask) === ($netLong & $mask)) { return true; }
+            }
+        }
+        return false;
+    }
+
+    /** Verify incoming auth. $headers: lowercase name => value.
+     *  Returns array(ok, error). $secretHash: sha256 of credential. */
+    public static function verifyIncomingAuth($type, array $config, $secretHash, array $headers, $rawBody, $ip) {
+        $allow = isset($config['ip_allowlist']) && is_array($config['ip_allowlist']) ? $config['ip_allowlist'] : array();
+        if (!self::ipAllowed($ip, $allow)) {
+            return array(false, 'IP address not allowed');
+        }
+        if ($type === 'none' || !$type) { return array(true, null); }
+        $h = array();
+        foreach ($headers as $k => $v) { $h[strtolower((string) $k)] = trim((string) $v); }
+        if ($type === 'bearer') {
+            $auth = isset($h['authorization']) ? $h['authorization'] : '';
+            if (!preg_match('/^Bearer\s+(.+)$/i', $auth, $m)) { return array(false, 'Missing Bearer token'); }
+            return hash_equals((string) $secretHash, hash('sha256', trim($m[1])))
+                ? array(true, null) : array(false, 'Invalid Bearer token');
+        }
+        if ($type === 'apikey') {
+            $name = strtolower(isset($config['header']) ? $config['header'] : 'x-api-key');
+            if (empty($h[$name])) { return array(false, 'Missing API key header'); }
+            return hash_equals((string) $secretHash, hash('sha256', $h[$name]))
+                ? array(true, null) : array(false, 'Invalid API key');
+        }
+        if ($type === 'basic') {
+            $auth = isset($h['authorization']) ? $h['authorization'] : '';
+            if (!preg_match('/^Basic\s+(.+)$/i', $auth, $m)) { return array(false, 'Missing Basic credentials'); }
+            $decoded = base64_decode(trim($m[1]), true);
+            if ($decoded === false || strpos($decoded, ':') === false) { return array(false, 'Invalid Basic credentials'); }
+            list($user, $pass) = explode(':', $decoded, 2);
+            $userOk = hash_equals((string) (isset($config['username']) ? $config['username'] : ''), $user);
+            $passOk = hash_equals((string) $secretHash, hash('sha256', $pass));
+            return ($userOk && $passOk) ? array(true, null) : array(false, 'Invalid Basic credentials');
+        }
+        if ($type === 'hmac') {
+            $name = strtolower(isset($config['header']) ? $config['header'] : 'x-signature');
+            if (empty($h[$name])) { return array(false, 'Missing signature header'); }
+            $algo = isset($config['algo']) ? $config['algo'] : 'sha256';
+            $secret = isset($config['secret']) ? (string) $config['secret'] : '';
+            if ($secret === '') { return array(false, 'HMAC secret not configured'); }
+            $given = preg_replace('/^sha(256|512|1)=/i', '', $h[$name]);
+            $expected = hash_hmac($algo, (string) $rawBody, $secret);
+            return hash_equals($expected, strtolower(trim($given)))
+                ? array(true, null) : array(false, 'Invalid signature');
+        }
+        return array(false, 'Unknown auth type');
+    }
+
+    /** ---- Visual flow builder (n8n-style canvas) ----
+     * Flow = {nodes:[...], connections:[{from,to,port}]}. Node types:
+     * trigger, lead/client/project/task/ticket (create), condition (IF,
+     * ports true/false), http (outgoing request), none (log). Stored in
+     * the endpoint `actions` column as a JSON object; legacy ordered
+     * action arrays keep working (converted to a chained flow). */
+    public static function sanitizeFlow($flow) {
+        if (!is_array($flow)) { return array('nodes' => array(), 'connections' => array()); }
+        $nodes = self::sanitizeActions(isset($flow['nodes']) ? $flow['nodes'] : array());
+        $keys = array();
+        foreach ($nodes as $n) { $keys[$n['key']] = true; }
+        $conns = array(); $seen = array();
+        foreach ((isset($flow['connections']) && is_array($flow['connections']) ? $flow['connections'] : array()) as $c) {
+            if (!is_array($c)) { continue; }
+            $from = isset($c['from']) ? preg_replace('/[^A-Za-z0-9_\-]/', '', (string) $c['from']) : '';
+            $to = isset($c['to']) ? preg_replace('/[^A-Za-z0-9_\-]/', '', (string) $c['to']) : '';
+            $port = isset($c['port']) && in_array($c['port'], array('true', 'false'), true) ? $c['port'] : 'main';
+            if (!isset($keys[$from]) || !isset($keys[$to]) || $from === $to) { continue; }
+            $sig = $from . '>' . $to . ':' . $port;
+            if (isset($seen[$sig])) { continue; }
+            $seen[$sig] = true;
+            $conns[] = array('from' => $from, 'to' => $to, 'port' => $port);
+            if (count($conns) >= 80) { break; }
+        }
+        return array('nodes' => $nodes, 'connections' => $conns);
+    }
+
+    /** Flow for an endpoint; legacy pipeline becomes trigger -> chained nodes. */
+    public static function endpointFlow($endpoint) {
+        $get = function ($k) use ($endpoint) {
+            if (is_array($endpoint)) { return isset($endpoint[$k]) ? $endpoint[$k] : null; }
+            return isset($endpoint->$k) ? $endpoint->$k : null;
+        };
+        $raw = $get('actions');
+        $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+        if (is_array($decoded) && isset($decoded['nodes'])) {
+            $flow = self::sanitizeFlow($decoded);
+            if ($flow['nodes']) { return $flow; }
+        }
+        $actions = self::endpointActions($endpoint);
+        $nodes = array(array('key' => 'trigger', 'type' => 'trigger', 'label' => 'Webhook',
+            'x' => 230, 'y' => 180, 'enabled' => true, 'loop_path' => '', 'mapping' => array(), 'conditions' => array()));
+        $conns = array(); $prev = 'trigger';
+        foreach ($actions as $i => $a) {
+            if (!isset($a['x']) || (!$a['x'] && !$a['y'])) { $a['x'] = 510 + $i * 280; $a['y'] = 180; }
+            if (!isset($a['label'])) { $a['label'] = ''; }
+            $nodes[] = $a;
+            $conns[] = array('from' => $prev, 'to' => $a['key'], 'port' => 'main');
+            $prev = $a['key'];
+        }
+        return array('nodes' => $nodes, 'connections' => $conns);
+    }
+
+    /** Node keys in execution order (BFS from trigger, cycle-safe). */
+    public static function flowOrder(array $flow) {
+        $flow = self::sanitizeFlow($flow);
+        $byKey = array();
+        foreach ($flow['nodes'] as $n) { $byKey[$n['key']] = $n; }
+        $next = array();
+        foreach ($flow['connections'] as $c) { $next[$c['from']][] = $c['to']; }
+        $order = array(); $seen = array(); $queue = array();
+        foreach ($flow['nodes'] as $n) { if ($n['type'] === 'trigger') { $queue[] = $n['key']; } }
+        if (!$queue && $flow['nodes']) { $queue[] = $flow['nodes'][0]['key']; }
+        while ($queue) {
+            $k = array_shift($queue);
+            if (isset($seen[$k]) || !isset($byKey[$k])) { continue; }
+            $seen[$k] = true; $order[] = $k;
+            foreach ((isset($next[$k]) ? $next[$k] : array()) as $to) { $queue[] = $to; }
+        }
+        foreach ($flow['nodes'] as $n) { if (!isset($seen[$n['key']])) { $order[] = $n['key']; } }
+        return $order;
+    }
+
+    /** Transform node: build a new payload from {out.field: expression}. */
+    public static function applyTransformNode(array $payload, array $config, array $steps = array()) {
+        $out = !empty($config['keep_original']) ? $payload : array();
+        foreach ((isset($config['mapping']) && is_array($config['mapping']) ? $config['mapping'] : array()) as $field => $expr) {
+            $value = self::resolveExpression($payload, (string) $expr, $steps);
+            if ($value === null || $value === '') { continue; }
+            $parts = explode('.', $field);
+            $cur = &$out;
+            foreach ($parts as $i => $part) {
+                if ($i === count($parts) - 1) { $cur[$part] = $value; }
+                else {
+                    if (!isset($cur[$part]) || !is_array($cur[$part])) { $cur[$part] = array(); }
+                    $cur = &$cur[$part];
+                }
+            }
+            unset($cur);
+        }
+        return $out;
+    }
+
+    /** Dry-run a flow: follow trigger + condition branches, per-node
+     *  status/data preview (no DB writes, no HTTP sent). */
+    public static function previewFlow(array $payload, array $flow) {
+        $flow = self::sanitizeFlow($flow);
+        $byKey = array();
+        foreach ($flow['nodes'] as $n) { $byKey[$n['key']] = $n; }
+        $outgoing = array();
+        foreach ($flow['connections'] as $c) { $outgoing[$c['from']][] = $c; }
+        $results = array(); $steps = array(); $visited = array(); $current = $payload;
+        $queue = array();
+        foreach ($flow['nodes'] as $n) { if (in_array($n['type'], array('trigger', 'event_trigger'), true)) { $queue[] = $n['key']; } }
+        if (!$queue && $flow['nodes']) { $queue[] = $flow['nodes'][0]['key']; }
+        $guard = 0;
+        while ($queue && $guard++ < 100) {
+            $key = array_shift($queue);
+            if (isset($visited[$key]) || !isset($byKey[$key])) { continue; }
+            $visited[$key] = true;
+            $node = $byKey[$key]; $type = $node['type'];
+            $follow = function ($port) use (&$queue, $outgoing, $key) {
+                foreach ((isset($outgoing[$key]) ? $outgoing[$key] : array()) as $c) {
+                    if ($port === null || $c['port'] === $port || $c['port'] === 'main') { $queue[] = $c['to']; }
+                }
+            };
+            if (empty($node['enabled'])) {
+                $results[$key] = array('key' => $key, 'type' => $type, 'status' => 'disabled', 'data' => array());
+                continue;
+            }
+            if ($type === 'trigger' || $type === 'event_trigger') {
+                $results[$key] = array('key' => $key, 'type' => $type, 'status' => 'triggered',
+                    'data' => array('fields' => count(self::flattenPayload($payload))));
+                $follow(null); continue;
+            }
+            if ($type === 'condition') {
+                $ok = self::evaluateConditions($current, $node['conditions']);
+                $results[$key] = array('key' => $key, 'type' => $type,
+                    'status' => $ok ? 'true' : 'false', 'data' => array('branch' => $ok ? 'true' : 'false'));
+                $follow($ok ? 'true' : 'false'); continue;
+            }
+            if ($type === 'transform') {
+                $current = self::applyTransformNode($current, isset($node['config']) ? $node['config'] : array(), $steps);
+                $results[$key] = array('key' => $key, 'type' => $type, 'status' => 'transformed', 'data' => $current);
+                $follow(null); continue;
+            }
+            if ($type === 'http') {
+                $cfg = isset($node['config']) ? $node['config'] : array();
+                $url = self::resolveExpression($current, isset($cfg['url']) ? $cfg['url'] : '', $steps);
+                $bodyTpl = isset($cfg['body']) && trim((string) $cfg['body']) !== '' ? (string) $cfg['body'] : null;
+                $body = $bodyTpl !== null ? self::resolveExpression($current, $bodyTpl, $steps)
+                    : json_encode($current);
+                $valid = self::validTargetUrl($url);
+                $results[$key] = array('key' => $key, 'type' => $type,
+                    'status' => $valid ? 'would_send' : 'error',
+                    'error' => $valid ? null : 'Invalid or missing URL',
+                    'data' => array('method' => isset($cfg['method']) ? $cfg['method'] : 'POST',
+                        'url' => $url, 'body' => is_string($body) ? $body : json_encode($body)));
+                if ($valid) { $follow(null); }
+                continue;
+            }
+            if ($type === 'none') {
+                $results[$key] = array('key' => $key, 'type' => $type, 'status' => 'logged', 'data' => array());
+                $follow(null); continue;
+            }
+            $preview = self::previewPipeline($payload, array($node));
+            // Re-resolve with real step placeholders accumulated so far.
+            $cfg = self::incomingActions()[$type];
+            $data = self::mapPayload($payload, $node['mapping'], $cfg['fields'], $steps);
+            if (empty($data['client_id']) && in_array('client_id', $cfg['fields'], true)) {
+                foreach (array('client', 'lead') as $t) { if (!empty($steps[$t])) { $data['client_id'] = $steps[$t]; break; } }
+            }
+            if (empty($data['project_id']) && in_array('project_id', $cfg['fields'], true) && !empty($steps['project'])) {
+                $data['project_id'] = $steps['project'];
+            }
+            $condOk = self::evaluateConditions($payload, $node['conditions']);
+            $missing = empty($data[$cfg['required']]) ? $cfg['required'] : null;
+            $status = !$condOk ? 'skipped' : ($missing ? 'error' : 'would_create');
+            $results[$key] = array('key' => $key, 'type' => $type, 'status' => $status,
+                'error' => $missing ? 'Missing required field: ' . $missing : null,
+                'loop_count' => isset($preview[0]['loop_count']) ? $preview[0]['loop_count'] : null,
+                'data' => array_merge($cfg['defaults'], $data));
+            $steps[$key] = '(' . $key . ' id)'; $steps[$type] = '(' . $type . ' id)';
+            if ($status === 'would_create') { $follow(null); }
+        }
+        foreach ($flow['nodes'] as $n) {
+            if (!isset($results[$n['key']])) {
+                $results[$n['key']] = array('key' => $n['key'], 'type' => $n['type'],
+                    'status' => 'not_reached', 'data' => array());
+            }
+        }
+        return $results;
+    }
+
     /** Pipeline for an endpoint row/array; legacy single action becomes
      *  a one-step pipeline (backward compatible). */
     public static function endpointActions($endpoint) {
@@ -565,6 +895,16 @@ class Logic {
         };
         $raw = $get('actions');
         $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+        if (is_array($decoded) && isset($decoded['nodes'])) {
+            $flow = self::sanitizeFlow($decoded);
+            $byKey = array();
+            foreach ($flow['nodes'] as $n) { $byKey[$n['key']] = $n; }
+            $out = array();
+            foreach (self::flowOrder($flow) as $k) {
+                if ($byKey[$k]['type'] !== 'trigger') { $out[] = $byKey[$k]; }
+            }
+            if ($out) { return $out; }
+        }
         if (is_array($decoded) && $decoded) {
             $clean = self::sanitizeActions($decoded);
             if ($clean) { return $clean; }

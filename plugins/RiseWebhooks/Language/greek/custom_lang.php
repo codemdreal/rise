@@ -16,7 +16,7 @@ $lang["rw_timeline"] = "Activity timeline";
 $lang["rw_no_activity"] = "No activity yet.";
 $lang["rw_incoming"] = "Incoming webhooks";
 $lang["rw_incoming_help"] = "Create an endpoint, POST JSON to its URL, then visualize the data and map fields visually — no JSON needed.";
-$lang["rw_visualize_map"] = "Visualize & map";
+$lang["rw_visualize_map"] = "Άνοιγμα δημιουργού ροής";
 $lang["rw_capture_test"] = "Capture test data";
 $lang["rw_use_sample"] = "Use sample payload";
 $lang["rw_recent_payloads"] = "Recent payloads";
@@ -66,5 +66,15 @@ $lang["rw_save_pipeline"] = "Αποθήκευση ροής";
 
 $lang["rw_search_fields"] = "Αναζήτηση πεδίων…";
 $lang["rw_drag_hint"] = "Σύρετε ένα πεδίο σε πεδίο CRM ή κάντε κλικ για εισαγωγή {{ \$json.… }} στο ενεργό πεδίο.";
+
+$lang["rw_flow_builder"] = "Δημιουργός ροής";
+$lang["rw_add_node"] = "Προσθήκη κόμβου";
+$lang["rw_save_flow"] = "Αποθήκευση ροής";
+$lang["rw_test_flow"] = "Δοκιμή ροής";
+$lang["rw_execute_flow"] = "Εκτέλεση ροής";
+$lang["rw_authorization"] = "Εξουσιοδότηση";
+$lang["rw_rotate_credential"] = "Ανανέωση διαπιστευτηρίου";
+$lang["rw_test_auth"] = "Δοκιμή εξουσιοδότησης";
+$lang["rw_ip_allowlist"] = "Επιτρεπόμενες IP";
 
 return $lang;

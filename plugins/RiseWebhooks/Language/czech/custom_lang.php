@@ -16,7 +16,7 @@ $lang["rw_timeline"] = "Activity timeline";
 $lang["rw_no_activity"] = "No activity yet.";
 $lang["rw_incoming"] = "Incoming webhooks";
 $lang["rw_incoming_help"] = "Create an endpoint, POST JSON to its URL, then visualize the data and map fields visually — no JSON needed.";
-$lang["rw_visualize_map"] = "Visualize & map";
+$lang["rw_visualize_map"] = "Otevřít editor toku";
 $lang["rw_capture_test"] = "Capture test data";
 $lang["rw_use_sample"] = "Use sample payload";
 $lang["rw_recent_payloads"] = "Recent payloads";
@@ -66,5 +66,15 @@ $lang["rw_save_pipeline"] = "Uložit pipeline";
 
 $lang["rw_search_fields"] = "Hledat pole…";
 $lang["rw_drag_hint"] = "Přetáhněte pole na pole CRM, nebo kliknutím vložte {{ \$json.… }} do aktivního pole.";
+
+$lang["rw_flow_builder"] = "Editor toku";
+$lang["rw_add_node"] = "Přidat uzel";
+$lang["rw_save_flow"] = "Uložit tok";
+$lang["rw_test_flow"] = "Otestovat tok";
+$lang["rw_execute_flow"] = "Spustit tok";
+$lang["rw_authorization"] = "Autorizace";
+$lang["rw_rotate_credential"] = "Obnovit přihlašovací údaj";
+$lang["rw_test_auth"] = "Otestovat autorizaci";
+$lang["rw_ip_allowlist"] = "Povolené IP adresy";
 
 return $lang;

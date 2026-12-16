@@ -95,10 +95,14 @@ class Store {
         $this->addColumn($i, 'conditions', 'TEXT NULL');
         $this->addColumn($i, 'actions', 'MEDIUMTEXT NULL');
         $this->addColumn($i, 'dedupe_path', 'VARCHAR(200) NULL');
+        $this->addColumn($i, 'auth_type', "VARCHAR(20) NOT NULL DEFAULT 'none'");
+        $this->addColumn($i, 'auth_config', 'TEXT NULL');
+        $this->addColumn($i, 'auth_secret_hash', 'CHAR(64) NULL');
         $this->addColumn($il, 'headers', 'TEXT NULL');
         $this->addColumn($il, 'dedupe_hash', 'CHAR(64) NULL');
         $this->addColumn($o, 'conditions', 'TEXT NULL');
         $this->addColumn($o, 'custom_headers', 'TEXT NULL');
+        $this->addColumn($o, 'flow', 'MEDIUMTEXT NULL');
         $this->addColumn($d, 'headers', 'TEXT NULL');
     }
 
@@ -311,6 +315,16 @@ class Store {
             ->where('dedupe_hash', $dedupeHash)
             ->where('result NOT LIKE', 'Duplicate%')
             ->get(1)->getRow();
+    }
+
+    public function updateOutgoingFlow($id, $flowJson) {
+        $this->db->table($this->outgoingTable())->where('id', (int) $id)->update(array('flow' => $flowJson));
+    }
+
+    public function updateIncomingAuth($id, $type, $configJson, $secretHash) {
+        $data = array('auth_type' => $type, 'auth_config' => $configJson);
+        if ($secretHash !== null) { $data['auth_secret_hash'] = $secretHash; }
+        $this->db->table($this->incomingTable())->where('id', (int) $id)->update($data);
     }
 
     public function updateIncomingAdvanced($id, $conditionsJson, $dedupePath) {

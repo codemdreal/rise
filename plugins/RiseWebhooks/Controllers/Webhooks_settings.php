@@ -46,6 +46,16 @@ class Webhooks_settings extends Security_Controller {
             'target_fields' => $targetFields,
             'actions_by_endpoint' => array_map(function ($ep) { return Logic::endpointActions($ep); },
                 array_combine(array_map(function ($ep) { return (int) $ep->id; }, $incoming), $incoming)),
+            'auth_by_endpoint' => array_map(function ($ep) {
+                $cfg = isset($ep->auth_config) ? json_decode((string) $ep->auth_config, true) : array();
+                $cfg = is_array($cfg) ? $cfg : array();
+                $has = !empty($cfg['secret']) || !empty($ep->auth_secret_hash);
+                unset($cfg['secret']);
+                $cfg['has_secret'] = $has;
+                return array('type' => isset($ep->auth_type) ? $ep->auth_type : 'none', 'config' => $cfg);
+            }, array_combine(array_map(function ($ep) { return (int) $ep->id; }, $incoming), $incoming)),
+            'flow_by_endpoint' => array_map(function ($ep) { return Logic::endpointFlow($ep); },
+                array_combine(array_map(function ($ep) { return (int) $ep->id; }, $incoming), $incoming)),
             'sample_payload' => Logic::sampleIncomingPayload(),
             'outgoing_samples' => $outgoingSamples,
             'outgoing' => $this->store->listOutgoing(),
@@ -137,6 +147,154 @@ class Webhooks_settings extends Security_Controller {
         $this->store->updateIncomingActions($id, json_encode($actions), $first['type'],
             $first['mapping'] ? json_encode($first['mapping']) : null);
         return $this->jsonOut(200, array('success' => true, 'actions' => $actions));
+    }
+
+    /** Visual flow builder save (AJAX). Body: id, flow{nodes,connections} JSON. */
+    public function save_flow() {
+        $id = (int) $this->request->getPost('id');
+        $endpoint = $this->store->getIncoming($id);
+        if (!$endpoint) {
+            return $this->jsonOut(404, array('success' => false, 'error' => 'Endpoint not found'));
+        }
+        $raw = $this->request->getPost('flow');
+        $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+        $flow = Logic::sanitizeFlow(is_array($decoded) ? $decoded : array());
+        $hasTrigger = false; $firstCreate = null;
+        foreach ($flow['nodes'] as $n) {
+            if ($n['type'] === 'trigger') { $hasTrigger = true; }
+            if (!$firstCreate && array_key_exists($n['type'], Logic::incomingActions())) { $firstCreate = $n; }
+        }
+        if (!$hasTrigger) {
+            return $this->jsonOut(422, array('success' => false, 'error' => 'Flow needs a Webhook trigger node'));
+        }
+        $this->store->updateIncomingActions($id, json_encode($flow),
+            $firstCreate ? $firstCreate['type'] : 'none',
+            $firstCreate && $firstCreate['mapping'] ? json_encode($firstCreate['mapping']) : null);
+        return $this->jsonOut(200, array('success' => true, 'flow' => $flow));
+    }
+
+    /** Dry-run test of a flow against a payload (AJAX, no writes/sends). */
+    public function test_flow() {
+        $raw = $this->request->getPost('flow');
+        $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+        $flow = Logic::sanitizeFlow(is_array($decoded) ? $decoded : array());
+        $praw = $this->request->getPost('payload');
+        $payload = is_string($praw) ? json_decode($praw, true) : $praw;
+        if (!is_array($payload)) { $payload = Logic::sampleIncomingPayload(); }
+        return $this->jsonOut(200, array('success' => true,
+            'results' => Logic::previewFlow($payload, $flow)));
+    }
+
+    /** Execute a saved flow for real against a payload (AJAX, admin). */
+    public function execute_flow() {
+        $id = (int) $this->request->getPost('id');
+        $endpoint = $this->store->getIncoming($id);
+        if (!$endpoint) {
+            return $this->jsonOut(404, array('success' => false, 'error' => 'Endpoint not found'));
+        }
+        $praw = $this->request->getPost('payload');
+        $payload = is_string($praw) ? json_decode($praw, true) : $praw;
+        if (!is_array($payload)) { $payload = Logic::sampleIncomingPayload(); }
+        $run = Pipeline::run($endpoint, $payload);
+        $this->store->logIncoming($endpoint->id, json_encode($payload),
+            'Flow execute: ' . Pipeline::summarize($run['results']), null, $this->request->getIPAddress());
+        return $this->jsonOut(200, array('success' => true,
+            'results' => $run['results'], 'created' => $run['created']));
+    }
+
+    /** Save incoming auth settings (AJAX). Credential optional: when
+     *  provided it is hashed (HMAC secret kept in config); empty keeps
+     *  the existing credential. Returns generated credential if rotate. */
+    public function save_auth() {
+        $id = (int) $this->request->getPost('id');
+        $endpoint = $this->store->getIncoming($id);
+        if (!$endpoint) { return $this->jsonOut(404, array('success' => false, 'error' => 'Endpoint not found')); }
+        $type = (string) $this->request->getPost('auth_type');
+        if (!in_array($type, Logic::authTypes(), true)) { $type = 'none'; }
+        $raw = $this->request->getPost('config');
+        $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+        $config = Logic::sanitizeAuthConfig($type, is_array($decoded) ? $decoded : array());
+        $oldConfig = isset($endpoint->auth_config) ? json_decode((string) $endpoint->auth_config, true) : array();
+        $credential = trim((string) $this->request->getPost('credential'));
+        $rotate = (bool) $this->request->getPost('rotate');
+        $generated = null; $secretHash = null;
+        if ($type === 'hmac') {
+            if ($rotate || ($credential === '' && empty($oldConfig['secret']))) {
+                $generated = 'whsec_' . bin2hex(random_bytes(24));
+                $config['secret'] = $generated;
+            } elseif ($credential !== '') {
+                $config['secret'] = $credential;
+            } else {
+                $config['secret'] = $oldConfig['secret'];
+            }
+            $secretHash = '';
+        } elseif ($type !== 'none') {
+            if ($rotate) {
+                $generated = ($type === 'bearer' ? 'whtok_' : ($type === 'apikey' ? 'whkey_' : '')) . bin2hex(random_bytes(24));
+                $secretHash = hash('sha256', $generated);
+            } elseif ($credential !== '') {
+                $secretHash = hash('sha256', $credential);
+            }
+            // null = keep existing hash
+        } else {
+            $secretHash = '';
+        }
+        $this->store->updateIncomingAuth($id, $type, json_encode($config), $secretHash);
+        $safe = $config; unset($safe['secret']);
+        $safe['has_secret'] = $type === 'hmac' ? !empty($config['secret'])
+            : ($secretHash !== null && $secretHash !== '' ? true : !empty($endpoint->auth_secret_hash));
+        return $this->jsonOut(200, array('success' => true, 'auth_type' => $type,
+            'config' => $safe, 'generated_credential' => $generated));
+    }
+
+    /** Test auth with sample headers/body against saved settings (AJAX). */
+    public function test_auth() {
+        $id = (int) $this->request->getPost('id');
+        $endpoint = $this->store->getIncoming($id);
+        if (!$endpoint) { return $this->jsonOut(404, array('success' => false, 'error' => 'Endpoint not found')); }
+        $hraw = $this->request->getPost('headers');
+        $headers = is_string($hraw) ? json_decode($hraw, true) : $hraw;
+        $config = isset($endpoint->auth_config) ? json_decode((string) $endpoint->auth_config, true) : array();
+        list($ok, $error) = Logic::verifyIncomingAuth(
+            isset($endpoint->auth_type) ? $endpoint->auth_type : 'none',
+            is_array($config) ? $config : array(),
+            isset($endpoint->auth_secret_hash) ? $endpoint->auth_secret_hash : null,
+            is_array($headers) ? $headers : array(),
+            (string) $this->request->getPost('body'),
+            trim((string) $this->request->getPost('ip')) ?: $this->request->getIPAddress());
+        return $this->jsonOut(200, array('success' => true, 'auth_ok' => $ok, 'error' => $error));
+    }
+
+    /** Outgoing flow save (AJAX): event trigger -> condition/transform -> HTTP. */
+    public function save_outgoing_flow() {
+        $id = (int) $this->request->getPost('id');
+        if (!$this->store->getOutgoing($id)) {
+            return $this->jsonOut(404, array('success' => false, 'error' => 'Subscription not found'));
+        }
+        $raw = $this->request->getPost('flow');
+        $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+        $flow = Logic::sanitizeFlow(is_array($decoded) ? $decoded : array());
+        $hasTrigger = false;
+        foreach ($flow['nodes'] as $n) {
+            if (in_array($n['type'], array('event_trigger', 'trigger'), true)) { $hasTrigger = true; }
+        }
+        if (!$hasTrigger) {
+            return $this->jsonOut(422, array('success' => false, 'error' => 'Flow needs a CRM event trigger node'));
+        }
+        $this->store->updateOutgoingFlow($id, json_encode($flow));
+        return $this->jsonOut(200, array('success' => true, 'flow' => $flow));
+    }
+
+    /** Dry-run outgoing flow against a sample event payload (AJAX). */
+    public function test_outgoing_flow() {
+        $raw = $this->request->getPost('flow');
+        $decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+        $flow = Logic::sanitizeFlow(is_array($decoded) ? $decoded : array());
+        $event = (string) $this->request->getPost('event');
+        if (!in_array($event, Logic::events(), true)) { $event = 'lead.created'; }
+        $payload = Logic::sampleOutgoingPayload($event);
+        return $this->jsonOut(200, array('success' => true, 'payload' => $payload,
+            'results' => Logic::previewFlow($payload, $flow)));
     }
 
     /** Capture-mode polling: newest payload for endpoint after a log id. */

@@ -16,7 +16,7 @@ $lang["rw_timeline"] = "Activity timeline";
 $lang["rw_no_activity"] = "No activity yet.";
 $lang["rw_incoming"] = "Incoming webhooks";
 $lang["rw_incoming_help"] = "Create an endpoint, POST JSON to its URL, then visualize the data and map fields visually — no JSON needed.";
-$lang["rw_visualize_map"] = "Visualize & map";
+$lang["rw_visualize_map"] = "Flowbouwer openen";
 $lang["rw_capture_test"] = "Capture test data";
 $lang["rw_use_sample"] = "Use sample payload";
 $lang["rw_recent_payloads"] = "Recent payloads";
@@ -66,5 +66,15 @@ $lang["rw_save_pipeline"] = "Pipeline opslaan";
 
 $lang["rw_search_fields"] = "Velden zoeken…";
 $lang["rw_drag_hint"] = "Sleep een veld naar een CRM-veld, of klik om {{ \$json.… }} in het actieve veld in te voegen.";
+
+$lang["rw_flow_builder"] = "Flowbouwer";
+$lang["rw_add_node"] = "Knoop toevoegen";
+$lang["rw_save_flow"] = "Flow opslaan";
+$lang["rw_test_flow"] = "Flow testen";
+$lang["rw_execute_flow"] = "Flow uitvoeren";
+$lang["rw_authorization"] = "Autorisatie";
+$lang["rw_rotate_credential"] = "Inloggegeven vernieuwen";
+$lang["rw_test_auth"] = "Autorisatie testen";
+$lang["rw_ip_allowlist"] = "IP-allowlist";
 
 return $lang;

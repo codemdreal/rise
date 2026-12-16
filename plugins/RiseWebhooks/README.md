@@ -82,3 +82,12 @@ unmapped and they auto-fill from earlier client/lead/project steps.
 Existing single-action endpoints keep working unchanged (treated as a
 one-step pipeline). Response: `{success, results:[{key,type,status,id}],
 created:{key:[ids]}}` plus legacy `action`/`id` for single-step.
+
+
+## v3.0.0 — Visual flow builder + authorization
+
+- **n8n-style canvas for incoming AND outgoing**: dotted canvas, drag nodes, curved wires (drag port → port), zoom/pan, node palette, click node → config drawer with drag-drop expression mapping + live preview, Test flow with per-node result badges, Execute flow (incoming).
+- Incoming nodes: Webhook trigger → Create lead/client/project/task/ticket, IF/Condition (true/false branches), Transform, HTTP Request (auth: none/Bearer/Basic/API key/HMAC), Log.
+- Outgoing nodes: CRM Event trigger → Condition → Transform (reshape payload) → HTTP Request node(s) with auth; each HTTP node is a logged, retried delivery. Legacy subscriptions without a flow keep working.
+- **Incoming authorization** (in the trigger node): secret URL only, Bearer token, Basic auth, API key (custom header), HMAC signature (custom header, sha256/sha512/sha1), plus IP allowlist (exact/CIDR). Credentials hashed at rest (HMAC secret stored for verification), rotate + test auth in UI.
+- Existing pipelines convert automatically to a chained flow; data stays compatible.

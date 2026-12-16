@@ -16,7 +16,7 @@ $lang["rw_timeline"] = "Activity timeline";
 $lang["rw_no_activity"] = "No activity yet.";
 $lang["rw_incoming"] = "Incoming webhooks";
 $lang["rw_incoming_help"] = "Create an endpoint, POST JSON to its URL, then visualize the data and map fields visually — no JSON needed.";
-$lang["rw_visualize_map"] = "Visualize & map";
+$lang["rw_visualize_map"] = "Åpne flytbygger";
 $lang["rw_capture_test"] = "Capture test data";
 $lang["rw_use_sample"] = "Use sample payload";
 $lang["rw_recent_payloads"] = "Recent payloads";
@@ -66,5 +66,15 @@ $lang["rw_save_pipeline"] = "Lagre pipeline";
 
 $lang["rw_search_fields"] = "Søk i felt…";
 $lang["rw_drag_hint"] = "Dra et felt til et CRM-felt, eller klikk for å sette inn {{ \$json.… }} i det aktive feltet.";
+
+$lang["rw_flow_builder"] = "Flytbygger";
+$lang["rw_add_node"] = "Legg til node";
+$lang["rw_save_flow"] = "Lagre flyt";
+$lang["rw_test_flow"] = "Test flyt";
+$lang["rw_execute_flow"] = "Kjør flyt";
+$lang["rw_authorization"] = "Autorisasjon";
+$lang["rw_rotate_credential"] = "Roter legitimasjon";
+$lang["rw_test_auth"] = "Test autorisasjon";
+$lang["rw_ip_allowlist"] = "IP-tillatelsesliste";
 
 return $lang;

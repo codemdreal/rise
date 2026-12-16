@@ -90,7 +90,53 @@ details.rw-json summary{cursor:pointer;color:#6d28d9;font-size:12.5px;font-weigh
 .rw-clear:hover{color:#b91c1c}
 .rw-step-preview{display:none;margin-top:10px}
 .rw-step-preview.open{display:block}
-.rw-step-preview .rw-pre{max-height:200px}
+.rw-step-preview .rw-flow-wrap{position:relative;border:1px solid #e2e2ea;border-radius:16px;overflow:hidden;background:#f7f7fa}
+.rw-flow-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border-bottom:1px solid #e7e7ee;padding:10px 12px}
+.rw-flow-toolbar .sp{flex:1}
+.rw-canvas{position:relative;height:560px;overflow:hidden;cursor:grab;background-image:radial-gradient(circle,#d4d4de 1.2px,transparent 1.2px);background-size:22px 22px}
+.rw-canvas.panning{cursor:grabbing}
+.rw-world{position:absolute;left:0;top:0;width:4000px;height:3000px;transform-origin:0 0}
+.rw-wires{position:absolute;left:0;top:0;width:4000px;height:3000px;overflow:visible;pointer-events:none}
+.rw-wires path{fill:none;stroke:#a78bfa;stroke-width:2.5;pointer-events:stroke;cursor:pointer}
+.rw-wires path.sel{stroke:#6d28d9;stroke-width:3.5}
+.rw-wires path.temp{stroke:#6d28d9;stroke-dasharray:6 5}
+.rw-wires text{font-size:11px;fill:#6d28d9;font-weight:700}
+.rw-node{position:absolute;width:216px;background:#fff;border:1.5px solid #e2e2ea;border-radius:14px;box-shadow:0 4px 16px rgba(22,22,26,.08);user-select:none;cursor:pointer}
+.rw-node.sel{border-color:#6d28d9;box-shadow:0 0 0 3px #ede9fe,0 8px 22px rgba(22,22,26,.12)}
+.rw-node.off{opacity:.5}
+.rw-node-head{display:flex;align-items:center;gap:9px;padding:11px 12px;cursor:grab}
+.rw-node-head:active{cursor:grabbing}
+.rw-node-ic{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;flex:none}
+.rw-node-ic svg{width:18px;height:18px}
+.rw-node-title{font-weight:700;font-size:13.5px;color:#16161a;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rw-node-sub{font-size:11.5px;color:#8a8a94;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rw-node-badge{display:none;margin:0 12px 11px;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:700}
+.rw-node-badge.on{display:inline-block}
+.rw-node-badge.ok{background:#dcfce7;color:#15803d}.rw-node-badge.err{background:#fee2e2;color:#b91c1c}
+.rw-node-badge.warn{background:#fef3c7;color:#b45309}.rw-node-badge.info{background:#ede9fe;color:#6d28d9}
+.rw-port{position:absolute;width:14px;height:14px;border-radius:50%;background:#fff;border:2.5px solid #a78bfa;z-index:3;cursor:crosshair}
+.rw-port:hover{background:#6d28d9;border-color:#6d28d9;transform:scale(1.25)}
+.rw-port.in{left:-8px;top:50%;margin-top:-7px}
+.rw-port.out{right:-8px;top:50%;margin-top:-7px}
+.rw-port.out-true{right:-8px;top:32%;margin-top:-7px;border-color:#22c55e}
+.rw-port.out-false{right:-8px;top:68%;margin-top:-7px;border-color:#f59e0b}
+.rw-port-lbl{position:absolute;right:10px;font-size:10px;font-weight:700;color:#8a8a94}
+.rw-palette{position:absolute;left:12px;top:12px;z-index:5;background:#fff;border:1px solid #e7e7ee;border-radius:14px;padding:10px;width:168px;box-shadow:0 6px 20px rgba(22,22,26,.08)}
+.rw-palette h6{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#8a8a94}
+.rw-pal-btn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#fafafc;border:1px solid #e7e7ee;border-radius:9px;padding:7px 9px;margin-bottom:6px;font-size:12.5px;font-weight:600;color:#33333c;cursor:pointer}
+.rw-pal-btn:hover{border-color:#6d28d9;background:#f3efff}
+.rw-pal-dot{width:10px;height:10px;border-radius:3px;flex:none}
+.rw-zoom{position:absolute;left:12px;bottom:12px;z-index:5;display:flex;gap:4px;background:#fff;border:1px solid #e7e7ee;border-radius:10px;padding:4px}
+.rw-zoom button{border:0;background:#fafafc;border-radius:7px;width:30px;height:30px;font-size:15px;cursor:pointer;color:#33333c}
+.rw-zoom button:hover{background:#f3efff}
+.rw-zoom .zl{display:flex;align-items:center;font-size:11.5px;color:#8a8a94;padding:0 4px;min-width:42px;justify-content:center}
+.rw-drawer{position:absolute;right:0;top:0;bottom:0;width:min(400px,92%);background:#fff;border-left:1px solid #e7e7ee;z-index:6;overflow-y:auto;padding:16px;box-shadow:-10px 0 30px rgba(22,22,26,.10);display:none}
+.rw-drawer.open{display:block}
+.rw-drawer h5{margin:14px 0 8px}
+.rw-drawer-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.rw-drawer-head .x{margin-left:auto;border:0;background:#f3f3f7;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:15px}
+.rw-flow-hint{position:absolute;right:12px;bottom:12px;z-index:4;background:rgba(255,255,255,.92);border:1px solid #e7e7ee;border-radius:9px;padding:6px 10px;font-size:11.5px;color:#8a8a94}
+.rw-pre{max-height:200px}
 .rw-status-ok{color:#15803d;font-weight:700}.rw-status-err{color:#b91c1c;font-weight:700}.rw-status-skip{color:#b45309;font-weight:700}
 .rw-drag-hint{font-size:12px;color:#8a8a94;margin:6px 0 10px}
 .rw-tree .rw-key[draggable="true"]{cursor:grab}
@@ -205,7 +251,7 @@ details.rw-json summary{cursor:pointer;color:#6d28d9;font-size:12.5px;font-weigh
                                 <td><?php echo $esc($ep->last_received_at ?: '—'); ?></td>
                                 <td><?php echo $ep->enabled ? '<span class="rw-badge ok">enabled</span>' : '<span class="rw-badge off">disabled</span>'; ?></td>
                                 <td style="white-space:nowrap">
-                                    <button type="button" class="btn btn-primary btn-sm rw-toggle-panel" data-panel="rw-ep-<?php echo (int) $ep->id; ?>"><?php echo $esc($t('rw_visualize_map', 'Visualize & map')); ?></button>
+                                    <button type="button" class="btn btn-primary btn-sm rw-toggle-panel" data-panel="rw-ep-<?php echo (int) $ep->id; ?>"><?php echo $esc($t('rw_visualize_map', 'Open flow builder')); ?></button>
                                     <form method="post" action="<?php echo $esc(get_uri('webhooks_settings/toggle_incoming')); ?>" style="display:inline">
                                         <?php echo csrf_field(); ?><input type="hidden" name="id" value="<?php echo (int) $ep->id; ?>">
                                         <input type="hidden" name="enabled" value="<?php echo $ep->enabled ? 0 : 1; ?>">
@@ -224,7 +270,8 @@ details.rw-json summary{cursor:pointer;color:#6d28d9;font-size:12.5px;font-weigh
                                  data-mapping="<?php echo $esc(json_encode(is_array($mapping) ? $mapping : new stdClass())); ?>"
                                  data-conditions="<?php echo $esc(json_encode(is_array($conditions) ? $conditions : array())); ?>"
                                  data-dedupe="<?php echo $esc(isset($ep->dedupe_path) ? $ep->dedupe_path : ''); ?>"
-                                 data-actions="<?php echo $esc(json_encode(isset($actions_by_endpoint[(int) $ep->id]) ? $actions_by_endpoint[(int) $ep->id] : array())); ?>">
+                                 data-flow="<?php echo $esc(json_encode(isset($flow_by_endpoint[(int) $ep->id]) ? $flow_by_endpoint[(int) $ep->id] : array())); ?>"
+                                 data-auth="<?php echo $esc(json_encode(isset($auth_by_endpoint[(int) $ep->id]) ? $auth_by_endpoint[(int) $ep->id] : array())); ?>">
                                 <?php echo csrf_field(); ?>
                                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
                                     <button type="button" class="btn btn-primary btn-sm rw-capture"><?php echo $esc($t('rw_capture_test', 'Capture test data')); ?></button>
@@ -238,33 +285,42 @@ details.rw-json summary{cursor:pointer;color:#6d28d9;font-size:12.5px;font-weigh
                                 </div>
                                 <div class="rw-waiting"><span class="rw-pulse"></span><span><?php echo $esc($t('rw_waiting_test', 'Waiting for test data — send a POST to this endpoint URL and the fields will appear here automatically.')); ?></span>
                                     <button type="button" class="btn btn-default btn-sm rw-capture-stop" style="margin-left:auto">Stop</button></div>
-                                <div class="rw-grid">
-                                    <div>
-                                        <h5><?php echo $esc($t('rw_received_data', 'Received data')); ?> <small class="text-muted"><?php echo $esc($t('rw_click_field', '(drag a field to map it)')); ?></small></h5>
-                                        <div class="rw-tree rw-tree-box"><span class="text-muted"><?php echo $esc($t('rw_no_payload_yet', 'No payload yet — capture test data, pick a recent payload, or use the sample.')); ?></span></div>
-                                        <h5 style="margin-top:14px"><?php echo $esc($t('rw_fields', 'Fields')); ?></h5>
-                                        <input type="text" class="form-control rw-field-search" placeholder="<?php echo $esc($t('rw_search_fields', 'Search fields…')); ?>" style="margin-bottom:8px">
-                                        <p class="rw-drag-hint"><?php echo $esc($t('rw_drag_hint', 'Drag a field onto a CRM field, or click it to insert {{ $json.… }} into the focused field.')); ?></p>
-                                        <div class="rw-fields"></div>
+                                <div class="rw-flow-wrap">
+                                    <div class="rw-flow-toolbar">
+                                        <strong>Flow builder</strong>
+                                        <span class="text-muted">Drag nodes · drag from a port to connect · click a node to configure</span>
+                                        <span class="sp"></span>
+                                        <button type="button" class="btn btn-default btn-sm rw-test-flow">▶ Test flow</button>
+                                        <button type="button" class="btn btn-danger btn-sm rw-execute-flow">▶ Execute flow</button>
+                                        <button type="button" class="btn btn-primary btn-sm rw-save-flow">Save flow</button>
                                     </div>
-                                    <div>
-                                        <h5><?php echo $esc($t('rw_actions_pipeline', 'Actions pipeline')); ?> <small class="text-muted"><?php echo $esc($t('rw_pipeline_help', '(one webhook, many records — in order, linked automatically)')); ?></small></h5>
-                                        <div class="rw-actions"></div>
-                                        <button type="button" class="btn btn-default btn-sm rw-add-action">+ <?php echo $esc($t('rw_add_action', 'Add action')); ?></button>
-                                        <button type="button" class="btn btn-primary btn-sm rw-save-actions"><?php echo $esc($t('rw_save_pipeline', 'Save pipeline')); ?></button>
-                                        <details class="rw-json" style="margin-top:10px"><summary><?php echo $esc($t('rw_json_view', 'JSON view')); ?></summary>
-                                            <pre class="rw-pre rw-mapping-json">[]</pre></details>
-                                        <hr>
-                                        <h5><?php echo $esc($t('rw_conditions', 'Conditions')); ?> <small class="text-muted"><?php echo $esc($t('rw_conditions_help', '(only process when all match)')); ?></small></h5>
-                                        <div class="rw-condrows"></div>
-                                        <button type="button" class="btn btn-default btn-sm rw-add-cond">+ <?php echo $esc($t('rw_add_condition', 'Add condition')); ?></button>
-                                        <div class="form-group" style="margin-top:12px">
-                                            <label><?php echo $esc($t('rw_dedupe', 'Duplicate detection field')); ?> <small class="text-muted"><?php echo $esc($t('rw_dedupe_help', '(payload path, e.g. id or contact.email — repeats are ignored)')); ?></small></label>
-                                            <input type="text" class="form-control rw-dedupe" placeholder="id">
+                                    <div class="rw-canvas">
+                                        <div class="rw-world">
+                                            <svg class="rw-wires"></svg>
+                                            <div class="rw-nodes"></div>
                                         </div>
-                                        <button type="button" class="btn btn-primary btn-sm rw-save-advanced"><?php echo $esc($t('rw_save_conditions', 'Save conditions & dedupe')); ?></button>
+                                        <div class="rw-palette"></div>
+                                        <div class="rw-zoom">
+                                            <button type="button" class="rw-zoom-out">−</button>
+                                            <span class="zl">100%</span>
+                                            <button type="button" class="rw-zoom-in">+</button>
+                                            <button type="button" class="rw-zoom-fit" title="Reset view">⌂</button>
+                                        </div>
+                                        <div class="rw-flow-hint">Ctrl+scroll to zoom · drag background to pan · Del removes selected</div>
+                                        <div class="rw-drawer"></div>
                                     </div>
                                 </div>
+                                <details class="rw-json" style="margin-top:12px"><summary>Endpoint conditions &amp; duplicate detection</summary>
+                                    <div style="margin-top:10px">
+                                        <div class="rw-condrows"></div>
+                                        <button type="button" class="btn btn-default btn-sm rw-add-cond">+ Add condition</button>
+                                        <div class="form-group" style="margin-top:12px">
+                                            <label>Duplicate detection field <small class="text-muted">(payload path, e.g. id or contact.email)</small></label>
+                                            <input type="text" class="form-control rw-dedupe" placeholder="id">
+                                        </div>
+                                        <button type="button" class="btn btn-primary btn-sm rw-save-advanced">Save conditions &amp; dedupe</button>
+                                    </div>
+                                </details>
                             </div>
                             </td></tr>
                         <?php } ?>
@@ -311,7 +367,7 @@ details.rw-json summary{cursor:pointer;color:#6d28d9;font-size:12.5px;font-weigh
                                 <td><?php echo $esc(is_array($ev) ? implode(', ', $ev) : ''); ?></td>
                                 <td><?php echo $sub->enabled ? '<span class="rw-badge ok">enabled</span>' : '<span class="rw-badge off">disabled</span>'; ?></td>
                                 <td style="white-space:nowrap">
-                                    <button type="button" class="btn btn-primary btn-sm rw-toggle-panel" data-panel="rw-sub-<?php echo (int) $sub->id; ?>"><?php echo $esc($t('rw_preview_advanced', 'Preview & advanced')); ?></button>
+                                    <button type="button" class="btn btn-primary btn-sm rw-toggle-panel" data-panel="rw-sub-<?php echo (int) $sub->id; ?>"><?php echo $esc($t('rw_preview_advanced', 'Open flow builder')); ?></button>
                                     <form method="post" action="<?php echo $esc(get_uri('webhooks_settings/test_outgoing')); ?>" style="display:inline">
                                         <?php echo csrf_field(); ?><input type="hidden" name="id" value="<?php echo (int) $sub->id; ?>">
                                         <button class="btn btn-default btn-sm">Test ping</button>
@@ -331,29 +387,49 @@ details.rw-json summary{cursor:pointer;color:#6d28d9;font-size:12.5px;font-weigh
                             <div class="rw-panel rw-subscription" id="rw-sub-<?php echo (int) $sub->id; ?>"
                                  data-id="<?php echo (int) $sub->id; ?>"
                                  data-conditions="<?php echo $esc(json_encode(is_array($subConditions) ? $subConditions : array())); ?>"
-                                 data-headers="<?php echo $esc(json_encode(is_array($subHeaders) ? $subHeaders : new stdClass())); ?>">
+                                 data-headers="<?php echo $esc(json_encode(is_array($subHeaders) ? $subHeaders : new stdClass())); ?>"
+                                 data-url="<?php echo $esc($sub->url); ?>"
+                                 data-event="<?php echo $esc(is_array($ev) && $ev ? $ev[0] : 'lead.created'); ?>"
+                                 data-flow="<?php echo $esc(isset($sub->flow) && $sub->flow ? $sub->flow : ''); ?>">
                                 <?php echo csrf_field(); ?>
-                                <div class="rw-grid">
-                                    <div>
-                                        <h5><?php echo $esc($t('rw_payload_preview', 'Payload preview')); ?></h5>
-                                        <select class="form-control rw-preview-event" style="margin-bottom:10px">
-                                            <?php foreach ((is_array($ev) && $ev ? $ev : array('lead.created')) as $event) { ?>
-                                                <option value="<?php echo $esc($event); ?>"><?php echo $esc($event); ?></option>
-                                            <?php } ?>
-                                        </select>
-                                        <div class="rw-tree rw-preview-tree"></div>
-                                        <p class="text-muted" style="margin-top:8px">Headers: <code class="rw">X-Rise-Event</code>, <code class="rw">X-Rise-Delivery</code>, <code class="rw">X-Rise-Signature</code></p>
+                                <div class="rw-flow-wrap">
+                                    <div class="rw-flow-toolbar">
+                                        <strong>Flow builder</strong>
+                                        <span class="text-muted">Drag nodes · drag from a port to connect · click a node to configure</span>
+                                        <span class="sp"></span>
+                                        <button type="button" class="btn btn-default btn-sm rw-test-flow">▶ Test flow</button>
+                                        
+                                        <button type="button" class="btn btn-primary btn-sm rw-save-flow">Save flow</button>
                                     </div>
-                                    <div>
-                                        <h5><?php echo $esc($t('rw_conditions', 'Conditions')); ?> <small class="text-muted"><?php echo $esc($t('rw_out_conditions_help', '(only send when all match, paths like data.status)')); ?></small></h5>
-                                        <div class="rw-condrows"></div>
-                                        <button type="button" class="btn btn-default btn-sm rw-add-cond">+ <?php echo $esc($t('rw_add_condition', 'Add condition')); ?></button>
-                                        <h5 style="margin-top:16px"><?php echo $esc($t('rw_custom_headers', 'Custom headers')); ?></h5>
-                                        <div class="rw-headerrows"></div>
-                                        <button type="button" class="btn btn-default btn-sm rw-add-header">+ <?php echo $esc($t('rw_add_header', 'Add header')); ?></button>
-                                        <div style="margin-top:12px"><button type="button" class="btn btn-primary btn-sm rw-save-sub-advanced"><?php echo $esc($t('rw_save', 'Save')); ?></button></div>
+                                    <div class="rw-canvas">
+                                        <div class="rw-world">
+                                            <svg class="rw-wires"></svg>
+                                            <div class="rw-nodes"></div>
+                                        </div>
+                                        <div class="rw-palette"></div>
+                                        <div class="rw-zoom">
+                                            <button type="button" class="rw-zoom-out">−</button>
+                                            <span class="zl">100%</span>
+                                            <button type="button" class="rw-zoom-in">+</button>
+                                            <button type="button" class="rw-zoom-fit" title="Reset view">⌂</button>
+                                        </div>
+                                        <div class="rw-flow-hint">Ctrl+scroll to zoom · drag background to pan · Del removes selected</div>
+                                        <div class="rw-drawer"></div>
                                     </div>
                                 </div>
+                                <details class="rw-json" style="margin-top:12px"><summary>Subscription filter &amp; custom headers (legacy)</summary>
+                                    <div style="margin-top:10px">
+                                        <select class="form-control rw-preview-event" style="display:none"></select>
+                                        <div class="rw-tree rw-preview-tree" style="display:none"></div>
+                                        <h5>Conditions</h5>
+                                        <div class="rw-condrows"></div>
+                                        <button type="button" class="btn btn-default btn-sm rw-add-cond">+ Add condition</button>
+                                        <h5 style="margin-top:16px">Custom headers</h5>
+                                        <div class="rw-headerrows"></div>
+                                        <button type="button" class="btn btn-default btn-sm rw-add-header">+ Add header</button>
+                                        <div style="margin-top:12px"><button type="button" class="btn btn-primary btn-sm rw-save-sub-advanced">Save</button></div>
+                                    </div>
+                                </details>
                             </div>
                             </td></tr>
                         <?php } ?>
@@ -481,7 +557,14 @@ window.RW = {
     saveMappingUrl: <?php echo json_encode(get_uri('webhooks_settings/save_mapping')); ?>,
     saveIncomingAdvancedUrl: <?php echo json_encode(get_uri('webhooks_settings/save_incoming_advanced')); ?>,
     saveOutgoingAdvancedUrl: <?php echo json_encode(get_uri('webhooks_settings/save_outgoing_advanced')); ?>,
-    captureUrl: <?php echo json_encode(get_uri('webhooks_settings/capture_status')); ?>
+    captureUrl: <?php echo json_encode(get_uri('webhooks_settings/capture_status')); ?>,
+    saveFlowUrl: <?php echo json_encode(get_uri('webhooks_settings/save_flow')); ?>,
+    testFlowUrl: <?php echo json_encode(get_uri('webhooks_settings/test_flow')); ?>,
+    executeFlowUrl: <?php echo json_encode(get_uri('webhooks_settings/execute_flow')); ?>,
+    saveAuthUrl: <?php echo json_encode(get_uri('webhooks_settings/save_auth')); ?>,
+    testAuthUrl: <?php echo json_encode(get_uri('webhooks_settings/test_auth')); ?>,
+    saveOutgoingFlowUrl: <?php echo json_encode(get_uri('webhooks_settings/save_outgoing_flow')); ?>,
+    testOutgoingFlowUrl: <?php echo json_encode(get_uri('webhooks_settings/test_outgoing_flow')); ?>
 };
 </script>
 <script>
@@ -619,161 +702,334 @@ window.RW = {
         return out;
     }
 
-    // ---- incoming endpoint panels (n8n-style visual mapper + pipeline) ----
-    function digJs(data, path) {
-        var cur = data;
-        String(path).split('.').forEach(function (part) {
-            cur = (cur && typeof cur === 'object' && part in cur) ? cur[part] : null;
-        });
-        return (cur === null || typeof cur === 'object') ? null : cur;
+    var pendingConfirm = null;
+    function confirmAction(text, fn) {
+        pendingConfirm = fn;
+        document.getElementById('rw-modal-text').textContent = text;
+        bg.style.display = 'flex';
     }
-    var EXPR_RE = /\{\{\s*\$(json|steps?)(?:\.([A-Za-z0-9_\-\.]+)|\[\s*['"]([^'"]+)['"]\s*\])?\s*\}\}/g;
-    function resolveExpr(data, expr, steps) {
-        expr = String(expr || '').trim();
-        var single = expr.match(/^\{\{\s*\$(json|steps?)(?:\.([A-Za-z0-9_\-\.]+)|\[\s*['"]([^'"]+)['"]\s*\])?\s*\}\}$/);
-        function val(m) {
-            var path = m[2] || m[3] || '';
-            if (m[1] === 'json') return path ? digJs(data, path) : null;
-            var key = path.split('.')[0];
-            return (steps && key in steps) ? steps[key] : null;
-        }
-        if (single) return val(single);
-        return expr.replace(EXPR_RE, function () {
-            var v = val(Array.prototype.slice.call(arguments, 0, 4));
-            return v === null ? '' : String(v);
-        }).replace(/\{\{.*?\}\}/g, '').trim();
-    }
+    document.getElementById('rw-modal-ok').addEventListener('click', function () {
+        if (pendingConfirm) { var fn = pendingConfirm; pendingConfirm = null; fn(); }
+    });
 
-    document.querySelectorAll('.rw-endpoint').forEach(function (panel) {
-        var treeBox = panel.querySelector('.rw-tree-box'),
-            fieldsBox = panel.querySelector('.rw-fields'),
-            searchBox = panel.querySelector('.rw-field-search'),
-            actionsBox = panel.querySelector('.rw-actions'),
-            jsonBox = panel.querySelector('.rw-mapping-json'),
-            dedupeInput = panel.querySelector('.rw-dedupe'),
-            currentPayload = null, lastExprInput = null, allFields = [];
-        dedupeInput.value = panel.getAttribute('data-dedupe') || '';
-        var TYPES = ['lead', 'client', 'project', 'task', 'ticket', 'none'];
+    // ---- n8n-style visual flow builder (incoming + outgoing) ----
+    var NODE_META = {
+        trigger:       {title: 'Webhook',        sub: 'Incoming trigger', color: '#0f766e', icon: 'M13 2L4.5 12.5H11L9.5 22 19 10h-6.5L13 2z'},
+        event_trigger: {title: 'CRM Event',      sub: 'Event trigger',    color: '#0f766e', icon: 'M13 2L4.5 12.5H11L9.5 22 19 10h-6.5L13 2z'},
+        lead:          {title: 'Create Lead',    sub: 'CRM record',       color: '#6d28d9', icon: 'M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5z'},
+        client:        {title: 'Create Client',  sub: 'CRM record',       color: '#2563eb', icon: 'M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16h3v2H3v-2h1zm4-14v3h3V7H8zm0 5v3h3v-3H8z'},
+        project:       {title: 'Create Project', sub: 'CRM record',       color: '#b45309', icon: 'M3 5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5z'},
+        task:          {title: 'Create Task',    sub: 'CRM record',       color: '#15803d', icon: 'M9 16.2l-3.5-3.5L4 14.2 9 19.2 20 8.2l-1.4-1.4z'},
+        ticket:        {title: 'Create Ticket',  sub: 'CRM record',       color: '#be185d', icon: 'M20 12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-5a2 2 0 0 1 0-4V5a1 1 0 0 1 1-1h18a1 1 0 0 1 1 1v5a2 2 0 0 1-2 2z'},
+        condition:     {title: 'IF / Condition', sub: 'Branch true/false', color: '#d97706', icon: 'M12 2l7 10-7 10L5 12z'},
+        transform:     {title: 'Transform',      sub: 'Map / reshape data', color: '#7c3aed', icon: 'M4 7h13l-3-3 1.4-1.4L21 8l-5.6 5.4L14 12l3-3H4V7zm16 10H7l3 3-1.4 1.4L3 16l5.6-5.4L10 12l-3 3h13v2z'},
+        http:          {title: 'HTTP Request',   sub: 'Send outgoing',    color: '#0369a1', icon: 'M3.9 12a8.1 8.1 0 0 1 15.5-3h2.6A10 10 0 1 0 22 12a10 10 0 0 0-2-5.9l-1.6 1.2A8 8 0 1 1 3.9 12zM12 2a10 10 0 0 1 8.4 4.6l-1.7 1A8 8 0 0 0 12 4v4l5-5-5-5v4z'},
+        none:          {title: 'Log',            sub: 'Store only',       color: '#6b7280', icon: 'M6 2h9l5 5v15H6V2zm8 1.5V8h4.5L14 3.5z'}
+    };
+    var PALETTE = {
+        incoming: ['lead', 'client', 'project', 'task', 'ticket', 'condition', 'transform', 'http', 'none'],
+        outgoing: ['condition', 'transform', 'http', 'none']
+    };
 
-        function stepPlaceholders(beforeCard) {
-            var steps = {};
-            actionsBox.querySelectorAll('.rw-action-card').forEach(function (card) {
-                if (card === beforeCard) return;
-                if (beforeCard && !(card.compareDocumentPosition(beforeCard) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
-                var key = card.querySelector('.rw-act-key').value.trim(),
-                    type = card.querySelector('.rw-act-type').value;
-                if (key) steps[key] = '(' + key + ' id)';
-                if (type && type !== 'none') steps[type] = '(' + type + ' id)';
-            });
-            return steps;
+    function initFlow(panel, mode) {
+        var canvas = panel.querySelector('.rw-canvas');
+        if (!canvas) return;
+        var world = panel.querySelector('.rw-world'),
+            wiresSvg = panel.querySelector('.rw-wires'),
+            nodesBox = panel.querySelector('.rw-nodes'),
+            drawer = panel.querySelector('.rw-drawer'),
+            palette = panel.querySelector('.rw-palette');
+        var flow = {nodes: [], connections: []};
+        try { flow = JSON.parse(panel.getAttribute('data-flow') || '{}'); } catch (e) {}
+        if (!flow.nodes || !flow.nodes.length) {
+            flow = mode === 'outgoing'
+                ? {nodes: [
+                    {key: 'trigger', type: 'event_trigger', label: '', x: 230, y: 180, enabled: true},
+                    {key: 'http1', type: 'http', label: '', x: 570, y: 180, enabled: true,
+                     config: {url: panel.getAttribute('data-url') || '', method: 'POST', body: '', headers: {}}}],
+                   connections: [{from: 'trigger', to: 'http1', port: 'main'}]}
+                : {nodes: [{key: 'trigger', type: 'trigger', label: '', x: 230, y: 180, enabled: true}],
+                   connections: []};
         }
-        function readCard(card) {
-            var mapping = {};
-            card.querySelectorAll('.rw-target').forEach(function (row) {
-                var target = row.getAttribute('data-field'),
-                    expr = row.querySelector('.rw-expr').value.trim(),
-                    def = row.querySelector('.rw-map-default').value;
-                if (!expr && !def) return;
-                var single = expr.match(/^\{\{\s*\$json\.([A-Za-z0-9_\-\.]+)\s*\}\}$/);
-                if (single && !def) { mapping[target] = single[1]; }
-                else if (expr) {
-                    var spec = {expression: expr};
-                    if (def) spec.default = def;
-                    mapping[target] = spec;
-                } else { mapping[target] = {default: def}; }
-            });
-            var conds = [];
-            card.querySelectorAll('.rw-condrow').forEach(function (row) {
-                var path = row.querySelector('.rw-cond-path').value.trim();
-                if (path) conds.push({path: path, op: row.querySelector('.rw-cond-op').value,
-                    value: row.querySelector('.rw-cond-value').value});
-            });
-            return {
-                key: card.querySelector('.rw-act-key').value.trim(),
-                type: card.querySelector('.rw-act-type').value,
-                enabled: card.querySelector('.rw-act-enabled').checked,
-                loop_path: card.querySelector('.rw-act-loop').value.trim(),
-                mapping: mapping, conditions: conds
-            };
-        }
-        function readActions() {
-            return Array.prototype.map.call(actionsBox.querySelectorAll('.rw-action-card'), readCard);
-        }
-        function refreshJson() { jsonBox.textContent = JSON.stringify(readActions(), null, 2); }
+        flow.connections = flow.connections || [];
+        var auth = {type: 'none', config: {}};
+        try { auth = JSON.parse(panel.getAttribute('data-auth') || '{}'); } catch (e) {}
+        var view = {x: 30, y: 20, scale: 1}, selected = null, selectedWire = -1,
+            payload = null, results = {}, lastExprInput = null, counter = 100;
 
-        function previewCard(card) {
-            var action = readCard(card), steps = stepPlaceholders(card),
-                data = {}, box = card.querySelector('.rw-step-preview'),
-                pre = box.querySelector('.rw-pre'), status = box.querySelector('.rw-step-status');
-            var payload = currentPayload || {};
-            var loopNote = '';
-            if (action.loop_path) {
-                var raw = digJs(payload, action.loop_path);
-                var rawArr = action.loop_path.split('.').reduce(function (c, k) {
-                    return (c && typeof c === 'object') ? c[k] : null;
-                }, payload);
-                if (Array.isArray(rawArr)) {
-                    loopNote = ' × ' + rawArr.length + ' items';
-                    if (rawArr.length && typeof rawArr[0] === 'object') {
-                        payload = Object.assign({}, payload, rawArr[0]);
-                    }
-                } else { loopNote = ' (loop path is not an array!)'; }
-            }
-            Object.keys(action.mapping).forEach(function (target) {
-                var spec = action.mapping[target], v;
-                if (typeof spec === 'string') v = digJs(payload, spec);
-                else {
-                    v = spec.expression ? resolveExpr(payload, spec.expression, steps) : null;
-                    if ((v === null || v === '') && spec.default) v = spec.default;
+        function nodeByKey(k) { return flow.nodes.filter(function (n) { return n.key === k; })[0]; }
+        function meta(n) { return NODE_META[n.type] || NODE_META.none; }
+        function nodeTitle(n) { return n.label || meta(n).title; }
+        function applyView() {
+            world.style.transform = 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.scale + ')';
+            canvas.style.backgroundPosition = view.x + 'px ' + view.y + 'px';
+            canvas.style.backgroundSize = (22 * view.scale) + 'px ' + (22 * view.scale) + 'px';
+            var zl = panel.querySelector('.rw-zoom .zl');
+            if (zl) zl.textContent = Math.round(view.scale * 100) + '%';
+        }
+        function portPos(n, port) {
+            var h = 62;
+            if (port === 'in') return {x: n.x, y: n.y + h / 2};
+            if (port === 'true') return {x: n.x + 216, y: n.y + h * 0.32};
+            if (port === 'false') return {x: n.x + 216, y: n.y + h * 0.68};
+            return {x: n.x + 216, y: n.y + h / 2};
+        }
+        function wirePath(a, b) {
+            var dx = Math.max(50, Math.abs(b.x - a.x) / 2);
+            return 'M' + a.x + ',' + a.y + ' C' + (a.x + dx) + ',' + a.y + ' ' + (b.x - dx) + ',' + b.y + ' ' + b.x + ',' + b.y;
+        }
+        var SVGNS = 'http://www.w3.org/2000/svg';
+        function renderWires(temp) {
+            wiresSvg.innerHTML = '';
+            flow.connections.forEach(function (c, i) {
+                var from = nodeByKey(c.from), to = nodeByKey(c.to);
+                if (!from || !to) return;
+                var p = document.createElementNS(SVGNS, 'path');
+                p.setAttribute('d', wirePath(portPos(from, c.port === 'main' ? 'out' : c.port), portPos(to, 'in')));
+                if (i === selectedWire) p.setAttribute('class', 'sel');
+                p.addEventListener('pointerdown', function (e) {
+                    e.stopPropagation(); selectedWire = i; selected = null; render();
+                });
+                wiresSvg.appendChild(p);
+                if (c.port === 'true' || c.port === 'false') {
+                    var a = portPos(from, c.port), t = document.createElementNS(SVGNS, 'text');
+                    t.setAttribute('x', a.x + 10); t.setAttribute('y', a.y - 6);
+                    t.textContent = c.port;
+                    wiresSvg.appendChild(t);
                 }
-                if (v !== null && v !== '') data[target] = v;
             });
-            if (!data.client_id && steps.client) data.client_id = steps.client;
-            if (!data.project_id && steps.project) data.project_id = steps.project;
-            var required = {lead: 'company_name', client: 'company_name', task: 'title', project: 'title', ticket: 'title'}[action.type];
-            var condOk = true;
-            action.conditions.forEach(function (c) {
-                var actual = digJs(payload, c.path), expected = c.value, ok;
-                if (c.op === 'exists') ok = actual !== null && actual !== '';
-                else if (c.op === 'not_exists') ok = actual === null || actual === '';
-                else if (c.op === 'not_equals') ok = String(actual) !== expected;
-                else if (c.op === 'contains') ok = actual !== null && String(actual).toLowerCase().indexOf(expected.toLowerCase()) >= 0;
-                else if (c.op === 'gt') ok = Number(actual) > Number(expected);
-                else if (c.op === 'lt') ok = Number(actual) < Number(expected);
-                else ok = String(actual) === expected;
-                if (!ok) condOk = false;
-            });
-            if (!action.enabled) status.innerHTML = '<span class="rw-status-skip">Disabled</span>';
-            else if (action.type === 'none') status.innerHTML = '<span class="rw-status-skip">Log only</span>';
-            else if (!condOk) status.innerHTML = '<span class="rw-status-skip">Skipped — conditions not matched</span>';
-            else if (required && !data[required]) status.innerHTML = '<span class="rw-status-err">Missing required: ' + required + '</span>';
-            else status.innerHTML = '<span class="rw-status-ok">Would create ' + action.type + loopNote + '</span>';
-            pre.textContent = JSON.stringify(data, null, 2);
-            return data;
+            if (temp) {
+                var tp = document.createElementNS(SVGNS, 'path');
+                tp.setAttribute('d', wirePath(temp.from, temp.to));
+                tp.setAttribute('class', 'temp');
+                wiresSvg.appendChild(tp);
+            }
         }
-        function updateCard(card) {
-            var steps = stepPlaceholders(card);
-            card.querySelectorAll('.rw-target').forEach(function (row) {
-                var expr = row.querySelector('.rw-expr').value.trim(),
-                    def = row.querySelector('.rw-map-default').value,
-                    prev = row.querySelector('.rw-preview');
-                row.classList.toggle('mapped', !!expr);
-                var v = expr ? resolveExpr(currentPayload || {}, expr, steps) : null;
-                if ((v === null || v === '') && def) v = def;
-                prev.textContent = (v === null || v === '') ? '—' : String(v);
-                prev.classList.toggle('empty', v === null || v === '');
-            });
-            previewCard(card);
-            refreshJson();
+        function badgeFor(n) {
+            var r = results[n.key];
+            if (!r) return null;
+            var cls = 'info', text = r.status;
+            if (['created', 'would_create', 'sent', 'would_send', 'triggered', 'transformed', 'logged', 'true'].indexOf(r.status) >= 0) cls = 'ok';
+            if (r.status === 'error') cls = 'err';
+            if (['skipped', 'disabled', 'not_reached', 'false'].indexOf(r.status) >= 0) cls = 'warn';
+            if (r.id) text += ' #' + r.id;
+            if (r.http_code) text += ' HTTP ' + r.http_code;
+            if (r.error) text += ': ' + r.error;
+            return {cls: cls, text: text};
         }
-        function updateAll() {
-            actionsBox.querySelectorAll('.rw-action-card').forEach(updateCard);
-        }
-        function renumber() {
-            actionsBox.querySelectorAll('.rw-action-card').forEach(function (card, i) {
-                card.querySelector('.rw-step').textContent = i + 1;
+        function renderNodes() {
+            nodesBox.innerHTML = '';
+            flow.nodes.forEach(function (n) {
+                var m = meta(n), box = el('div', 'rw-node' + (selected === n.key ? ' sel' : '') + (n.enabled === false ? ' off' : ''));
+                box.style.left = n.x + 'px'; box.style.top = n.y + 'px';
+                box.setAttribute('data-key', n.key);
+                var head = el('div', 'rw-node-head');
+                var ic = el('span', 'rw-node-ic'); ic.style.background = m.color;
+                ic.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="' + m.icon + '"/></svg>';
+                var texts = el('div'); texts.style.minWidth = '0';
+                texts.appendChild(el('div', 'rw-node-title', nodeTitle(n)));
+                texts.appendChild(el('div', 'rw-node-sub', m.sub + ' · ' + n.key));
+                head.append(ic, texts);
+                box.appendChild(head);
+                var badge = badgeFor(n);
+                if (badge) {
+                    var b = el('span', 'rw-node-badge on ' + badge.cls, badge.text);
+                    box.appendChild(b);
+                }
+                if (n.type !== 'trigger' && n.type !== 'event_trigger') {
+                    var pin = el('span', 'rw-port in'); pin.setAttribute('data-port', 'in'); pin.setAttribute('data-key', n.key);
+                    box.appendChild(pin);
+                }
+                if (n.type === 'condition') {
+                    ['true', 'false'].forEach(function (port) {
+                        var po = el('span', 'rw-port out-' + port);
+                        po.setAttribute('data-port', port); po.setAttribute('data-key', n.key);
+                        var lbl = el('span', 'rw-port-lbl', port);
+                        lbl.style.top = port === 'true' ? '18%' : '58%';
+                        box.append(po, lbl);
+                    });
+                } else {
+                    var pout = el('span', 'rw-port out');
+                    pout.setAttribute('data-port', 'main'); pout.setAttribute('data-key', n.key);
+                    box.appendChild(pout);
+                }
+                head.addEventListener('pointerdown', function (e) {
+                    if (e.target.classList.contains('rw-port')) return;
+                    e.preventDefault();
+                    selectNode(n.key);
+                    var sx = e.clientX, sy = e.clientY, ox = n.x, oy = n.y, moved = false;
+                    function move(ev) {
+                        n.x = Math.round(ox + (ev.clientX - sx) / view.scale);
+                        n.y = Math.round(oy + (ev.clientY - sy) / view.scale);
+                        moved = true;
+                        box.style.left = n.x + 'px'; box.style.top = n.y + 'px';
+                        renderWires();
+                    }
+                    function up() {
+                        document.removeEventListener('pointermove', move);
+                        document.removeEventListener('pointerup', up);
+                        if (moved) markDirty();
+                    }
+                    document.addEventListener('pointermove', move);
+                    document.addEventListener('pointerup', up);
+                });
+                box.querySelectorAll('.rw-port').forEach(function (portEl) {
+                    portEl.addEventListener('pointerdown', function (e) {
+                        e.stopPropagation(); e.preventDefault();
+                        var port = portEl.getAttribute('data-port');
+                        if (port === 'in') return;
+                        var fromNode = nodeByKey(n.key);
+                        var start = portPos(fromNode, port === 'main' ? 'out' : port);
+                        function toWorld(ev) {
+                            var r = canvas.getBoundingClientRect();
+                            return {x: (ev.clientX - r.left - view.x) / view.scale,
+                                    y: (ev.clientY - r.top - view.y) / view.scale};
+                        }
+                        function move(ev) { renderWires({from: start, to: toWorld(ev)}); }
+                        function up(ev) {
+                            document.removeEventListener('pointermove', move);
+                            document.removeEventListener('pointerup', up);
+                            var target = document.elementFromPoint(ev.clientX, ev.clientY);
+                            renderWires();
+                            if (target && target.classList.contains('rw-port')
+                                && target.getAttribute('data-port') === 'in') {
+                                var toKey = target.getAttribute('data-key');
+                                if (toKey !== n.key && !flow.connections.some(function (c) {
+                                    return c.from === n.key && c.to === toKey && c.port === port;
+                                })) {
+                                    flow.connections.push({from: n.key, to: toKey, port: port});
+                                    markDirty(); render();
+                                    showToast('Connected ' + nodeTitle(n) + ' → ' + nodeTitle(nodeByKey(toKey)));
+                                }
+                            }
+                        }
+                        document.addEventListener('pointermove', move);
+                        document.addEventListener('pointerup', up);
+                    });
+                });
+                nodesBox.appendChild(box);
             });
-            updateAll();
+        }
+        function render() { renderWires(); renderNodes(); applyView(); }
+        function markDirty() { results = {}; renderNodes(); }
+        function selectNode(key) {
+            selected = key; selectedWire = -1;
+            render(); openDrawer(nodeByKey(key));
+        }
+        function deleteSelected() {
+            if (selectedWire >= 0) {
+                flow.connections.splice(selectedWire, 1); selectedWire = -1;
+                markDirty(); render(); showToast('Wire removed.');
+                return;
+            }
+            if (!selected) return;
+            var n = nodeByKey(selected);
+            if (n && (n.type === 'trigger' || n.type === 'event_trigger')) {
+                showToast('The trigger node cannot be deleted.'); return;
+            }
+            flow.nodes = flow.nodes.filter(function (x) { return x.key !== selected; });
+            flow.connections = flow.connections.filter(function (c) { return c.from !== selected && c.to !== selected; });
+            selected = null; drawer.classList.remove('open');
+            markDirty(); render(); showToast('Node deleted.');
+        }
+        canvas.addEventListener('pointerdown', function (e) {
+            if (e.target !== canvas && e.target !== world && e.target !== wiresSvg && e.target !== nodesBox) return;
+            selected = null; selectedWire = -1;
+            drawer.classList.remove('open'); render();
+            canvas.classList.add('panning');
+            var sx = e.clientX, sy = e.clientY, ox = view.x, oy = view.y;
+            function move(ev) { view.x = ox + ev.clientX - sx; view.y = oy + ev.clientY - sy; applyView(); }
+            function up() {
+                canvas.classList.remove('panning');
+                document.removeEventListener('pointermove', move);
+                document.removeEventListener('pointerup', up);
+            }
+            document.addEventListener('pointermove', move);
+            document.addEventListener('pointerup', up);
+        });
+        canvas.addEventListener('wheel', function (e) {
+            if (!e.ctrlKey && !e.metaKey) return;
+            e.preventDefault();
+            zoomBy(e.deltaY < 0 ? 1.1 : 0.9);
+        }, {passive: false});
+        function zoomBy(f) {
+            view.scale = Math.max(0.3, Math.min(2, view.scale * f));
+            applyView();
+        }
+        panel.querySelector('.rw-zoom-in').addEventListener('click', function () { zoomBy(1.2); });
+        panel.querySelector('.rw-zoom-out').addEventListener('click', function () { zoomBy(0.8); });
+        panel.querySelector('.rw-zoom-fit').addEventListener('click', function () {
+            view = {x: 30, y: 20, scale: 1}; applyView();
+        });
+        panel.addEventListener('keydown', function (e) {
+            if ((e.key === 'Delete' || e.key === 'Backspace')
+                && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+                e.preventDefault(); deleteSelected();
+            }
+        });
+        canvas.tabIndex = 0;
+
+        // Palette
+        palette.appendChild(el('h6', '', 'Add node'));
+        PALETTE[mode].forEach(function (type) {
+            var btn = el('button', 'rw-pal-btn'); btn.type = 'button';
+            var dot = el('span', 'rw-pal-dot'); dot.style.background = NODE_META[type].color;
+            btn.append(dot, el('span', '', NODE_META[type].title));
+            btn.addEventListener('click', function () {
+                counter++;
+                var base = type === 'none' ? 'log' : type, key = base + counter;
+                while (nodeByKey(key)) { counter++; key = base + counter; }
+                var r = canvas.getBoundingClientRect();
+                var node = {key: key, type: type, label: '', enabled: true,
+                    x: Math.round((r.width / 2 - view.x) / view.scale - 108 + (counter % 5) * 24),
+                    y: Math.round((r.height / 2 - view.y) / view.scale - 31 + (counter % 5) * 24),
+                    mapping: {}, conditions: [], loop_path: ''};
+                if (type === 'http') node.config = {url: '', method: 'POST', body: '', headers: {},
+                    auth_type: 'none', auth_credential: '', auth_header: 'X-Api-Key', auth_username: ''};
+                if (type === 'transform') node.config = {mapping: {}, keep_original: false};
+                flow.nodes.push(node);
+                markDirty(); selectNode(key);
+            });
+            palette.appendChild(btn);
+        });
+
+        // ---- config drawer ----
+        function fieldChips() {
+            var wrap = el('div');
+            wrap.appendChild(el('h5', '', 'Input data — drag into a field'));
+            var search = el('input', 'form-control'); search.placeholder = 'Search fields…';
+            search.style.marginBottom = '8px';
+            var box = el('div', 'rw-fields');
+            function draw() {
+                box.innerHTML = '';
+                var q = search.value.toLowerCase();
+                flatten(payload || {}).filter(function (f) {
+                    return !q || f.path.toLowerCase().indexOf(q) >= 0;
+                }).forEach(function (f) {
+                    var chip = el('span', 'rw-chip'); chip.draggable = true;
+                    chip.title = f.path + ' = ' + f.sample;
+                    chip.append(el('span', '', f.path), el('span', 't', f.type));
+                    chip.addEventListener('dragstart', function (e) {
+                        e.dataTransfer.setData('text/rw-path', f.path);
+                        e.dataTransfer.setData('text/plain', '{{ $json.' + f.path + ' }}');
+                    });
+                    chip.addEventListener('click', function () {
+                        if (lastExprInput && drawer.contains(lastExprInput)) insertChip(lastExprInput, f.path);
+                    });
+                    box.appendChild(chip);
+                });
+                if (!payload) box.appendChild(el('span', 'text-muted', 'No payload yet.'));
+            }
+            search.addEventListener('input', draw); draw();
+            wrap.append(search, box);
+            var det = el('details', 'rw-json'); det.style.marginTop = '8px';
+            det.appendChild(el('summary', '', 'Payload JSON'));
+            var tree = el('div', 'rw-tree');
+            renderTree(tree, payload, function (path) {
+                if (lastExprInput && drawer.contains(lastExprInput)) insertChip(lastExprInput, path);
+            });
+            det.appendChild(tree); wrap.appendChild(det);
+            return wrap;
         }
         function insertChip(input, path) {
             var chip = '{{ $json.' + path + ' }}';
@@ -787,39 +1043,22 @@ window.RW = {
             input.dispatchEvent(new Event('input', {bubbles: true}));
             input.focus();
         }
-
-        function targetRow(card, field, label, spec) {
-            var row = el('div', 'rw-target'); row.setAttribute('data-field', field);
+        function exprRow(labelText, code, value, onInput) {
+            var row = el('div', 'rw-target');
             var lab = el('label');
-            lab.appendChild(el('span', '', label));
-            var right = el('span');
-            right.appendChild(el('code', '', field));
-            var clear = el('button', 'rw-clear', '×'); clear.type = 'button'; clear.title = 'Clear mapping';
-            right.appendChild(clear); lab.appendChild(right);
+            lab.append(el('span', '', labelText), el('code', '', code || ''));
             var input = el('input', 'form-control rw-expr');
-            input.placeholder = 'Drop a field here, or type {{ $json.… }} / plain text';
-            var defValue = '';
-            if (typeof spec === 'string' && spec) input.value = '{{ $json.' + spec + ' }}';
-            else if (spec && typeof spec === 'object') {
-                if (spec.expression) input.value = spec.expression;
-                else if (spec.from_step) input.value = '{{ $steps.' + spec.from_step + ' }}';
-                else if (spec.concat && spec.concat.length) {
-                    input.value = spec.concat.map(function (p) { return '{{ $json.' + p + ' }}'; })
-                        .join(spec.separator !== undefined ? spec.separator : ' ');
-                } else if (spec.path) input.value = '{{ $json.' + spec.path + ' }}';
-                defValue = spec.default || '';
-            }
+            input.placeholder = 'Drop a field, or {{ $json.… }} / plain text';
+            input.value = value || '';
             var prev = el('div', 'rw-preview empty', '—');
-            var adv = el('details', 'rw-adv');
-            adv.appendChild(el('summary', '', 'Default value'));
-            var def = el('input', 'form-control rw-map-default');
-            def.placeholder = 'Used when the expression is empty'; def.value = defValue;
-            adv.appendChild(def);
-            if (defValue) adv.open = true;
+            function update() {
+                var v = input.value.trim() ? resolveExpr(payload || {}, input.value, {}) : null;
+                prev.textContent = (v === null || v === '') ? '—' : String(v);
+                prev.classList.toggle('empty', v === null || v === '');
+                row.classList.toggle('mapped', !!input.value.trim());
+            }
             input.addEventListener('focus', function () { lastExprInput = input; });
-            input.addEventListener('input', function () { updateCard(card); });
-            def.addEventListener('input', function () { updateCard(card); });
-            clear.addEventListener('click', function () { input.value = ''; def.value = ''; updateCard(card); });
+            input.addEventListener('input', function () { update(); onInput(input.value); });
             ['dragenter', 'dragover'].forEach(function (ev) {
                 row.addEventListener(ev, function (e) { e.preventDefault(); row.classList.add('drop'); });
             });
@@ -829,160 +1068,451 @@ window.RW = {
                 var path = e.dataTransfer.getData('text/rw-path');
                 if (path) { lastExprInput = input; insertChip(input, path); }
             });
-            row.append(lab, input, prev, adv);
+            row.append(lab, input, prev);
+            update();
             return row;
         }
-
-        function addAction(action) {
-            action = action || {type: 'task', enabled: true, mapping: {}, conditions: []};
-            var card = el('div', 'rw-action-card' + (action.enabled === false ? ' off' : ''));
-            var head = el('div', 'rw-action-head');
-            head.appendChild(el('span', 'rw-step', '1'));
-            var typeSel = el('select', 'form-control rw-act-type'); typeSel.style.width = 'auto';
-            TYPES.forEach(function (t) {
-                var opt = el('option', '', t === 'none' ? 'Log only' : 'Create ' + t); opt.value = t;
-                if (action.type === t) opt.selected = true;
-                typeSel.appendChild(opt);
-            });
-            var key = el('input', 'form-control rw-act-key');
-            key.placeholder = 'step key (e.g. client)'; key.style.width = '150px'; key.value = action.key || '';
-            var enLabel = el('label', '', ' Enabled ');
-            var en = el('input', 'rw-act-enabled'); en.type = 'checkbox'; en.checked = action.enabled !== false;
-            en.addEventListener('change', function () { card.classList.toggle('off', !en.checked); updateCard(card); });
-            enLabel.prepend(en);
-            var up = el('button', 'btn btn-default btn-sm', '↑'); up.type = 'button';
-            var down = el('button', 'btn btn-default btn-sm', '↓'); down.type = 'button';
-            var testBtn = el('button', 'btn btn-default btn-sm', '▶ Test step'); testBtn.type = 'button';
-            var del = el('button', 'btn btn-danger btn-sm', 'Delete'); del.type = 'button';
-            up.addEventListener('click', function () { if (card.previousElementSibling) actionsBox.insertBefore(card, card.previousElementSibling); renumber(); });
-            down.addEventListener('click', function () { if (card.nextElementSibling) actionsBox.insertBefore(card.nextElementSibling, card); renumber(); });
-            del.addEventListener('click', function () { card.remove(); renumber(); });
-            testBtn.addEventListener('click', function () {
-                var box = card.querySelector('.rw-step-preview');
-                box.classList.add('open'); previewCard(card);
-                showToast('Test preview updated from the current payload.');
-            });
-            head.append(typeSel, key, enLabel, up, down, testBtn, del);
-            card.appendChild(head);
-            var loopWrap = el('div', 'form-group');
-            var loop = el('input', 'form-control rw-act-loop');
-            loop.placeholder = 'Loop over array path (optional, e.g. items — one record per item)';
-            loop.value = action.loop_path || '';
-            loop.addEventListener('input', function () { updateCard(card); });
-            loopWrap.appendChild(loop); card.appendChild(loopWrap);
-            var targets = el('div', 'rw-targets');
-            var fields = window.RW.targetFields[action.type] || {};
-            Object.keys(fields).forEach(function (f) {
-                targets.appendChild(targetRow(card, f, fields[f], (action.mapping || {})[f]));
-            });
-            if (!Object.keys(fields).length) {
-                targets.appendChild(el('p', 'text-muted', 'Log only — payload is stored, no record created.'));
+        function specToExpr(spec) {
+            if (typeof spec === 'string') return spec.indexOf('{{') >= 0 ? spec : '{{ $json.' + spec + ' }}';
+            if (spec && typeof spec === 'object') {
+                if (spec.expression) return spec.expression;
+                if (spec.from_step) return '{{ $steps.' + spec.from_step + ' }}';
+                if (spec.concat) return spec.concat.map(function (p) { return '{{ $json.' + p + ' }}'; })
+                    .join(spec.separator !== undefined ? spec.separator : ' ');
+                if (spec.path) return '{{ $json.' + spec.path + ' }}';
             }
-            card.appendChild(targets);
-            var previewBox = el('div', 'rw-step-preview open');
-            previewBox.appendChild(el('div', 'rw-step-status'));
-            previewBox.appendChild(el('pre', 'rw-pre', '{}'));
-            card.appendChild(previewBox);
-            var condTitle = el('h5', '', 'Step conditions'); condTitle.style.marginTop = '12px';
-            card.appendChild(condTitle);
-            card.appendChild(el('div', 'rw-condrows'));
-            var addCondBtn = el('button', 'btn btn-default btn-sm', '+ Add condition'); addCondBtn.type = 'button';
-            addCondBtn.addEventListener('click', function () {
-                card.querySelector('.rw-condrows').appendChild(conditionRow());
-            });
-            card.appendChild(addCondBtn);
-            actionsBox.appendChild(card);
-            (action.conditions || []).forEach(function (c) {
-                card.querySelector('.rw-condrows').appendChild(conditionRow(c));
-            });
-            typeSel.addEventListener('change', function () {
-                var old = readCard(card); old.type = typeSel.value; old.mapping = {};
-                var fresh = addAction(old);
-                actionsBox.insertBefore(fresh, card); card.remove(); renumber();
-            });
-            key.addEventListener('input', updateAll);
-            renumber();
-            return card;
+            return '';
         }
-
-        var initial = [];
-        try { initial = JSON.parse(panel.getAttribute('data-actions') || '[]'); } catch (e) {}
-        if (!initial.length) initial = [{key: 'step1', type: panel.getAttribute('data-action') || 'lead', enabled: true, mapping: {}}];
-        initial.forEach(addAction);
-        panel.querySelector('.rw-add-action').addEventListener('click', function () {
-            addAction({key: 'step' + (actionsBox.children.length + 1), type: 'task', enabled: true, mapping: {}});
-        });
-        panel.querySelector('.rw-save-actions').addEventListener('click', function () {
-            postForm(window.RW.saveActionsUrl, panel, {
-                id: panel.getAttribute('data-id'), actions: JSON.stringify(readActions())
-            }).then(function (res) {
-                showToast(res.success ? 'Pipeline saved (' + res.actions.length + ' actions).' : ('Save failed: ' + (res.error || 'unknown')));
-                if (res.success) panel.setAttribute('data-actions', JSON.stringify(res.actions));
-            }).catch(function () { showToast('Save failed — check your connection.'); });
-        });
-
-        function renderFields() {
-            var q = (searchBox.value || '').toLowerCase();
-            fieldsBox.innerHTML = '';
-            allFields.filter(function (f) {
-                return !q || f.path.toLowerCase().indexOf(q) >= 0 || String(f.sample).toLowerCase().indexOf(q) >= 0;
-            }).forEach(function (f) {
-                var chip = el('span', 'rw-chip');
-                chip.draggable = true;
-                chip.title = f.path + ' = ' + f.sample;
-                chip.appendChild(el('span', '', f.path));
-                chip.appendChild(el('span', 't', f.type));
-                chip.addEventListener('dragstart', function (e) {
-                    e.dataTransfer.setData('text/rw-path', f.path);
-                    e.dataTransfer.setData('text/plain', '{{ $json.' + f.path + ' }}');
-                    e.dataTransfer.effectAllowed = 'copy';
+        function conditionsEditor(node) {
+            var wrap = el('div');
+            wrap.appendChild(el('h5', '', 'Conditions (all must match)'));
+            var box = el('div');
+            (node.conditions || []).forEach(function (c) { box.appendChild(conditionRow(c)); });
+            var add = el('button', 'btn btn-default btn-sm', '+ Add condition'); add.type = 'button';
+            add.addEventListener('click', function () { box.appendChild(conditionRow()); sync(); });
+            box.addEventListener('input', sync); box.addEventListener('change', sync);
+            function sync() {
+                node.conditions = [];
+                box.querySelectorAll('.rw-condrow').forEach(function (row) {
+                    var path = row.querySelector('.rw-cond-path').value.trim();
+                    if (path) node.conditions.push({path: path,
+                        op: row.querySelector('.rw-cond-op').value,
+                        value: row.querySelector('.rw-cond-value').value});
                 });
-                chip.addEventListener('click', function () {
-                    var input = (lastExprInput && panel.contains(lastExprInput)) ? lastExprInput
-                        : panel.querySelector('.rw-target .rw-expr');
-                    if (input) insertChip(input, f.path);
-                    else showToast('Add an action first, then click a field.');
-                });
-                fieldsBox.appendChild(chip);
-            });
-            if (!allFields.length) fieldsBox.appendChild(el('span', 'text-muted', 'No fields yet.'));
+            }
+            wrap.append(box, add);
+            return wrap;
         }
-        if (searchBox) searchBox.addEventListener('input', renderFields);
+        function openDrawer(node) {
+            if (!node) { drawer.classList.remove('open'); return; }
+            drawer.innerHTML = '';
+            drawer.classList.add('open');
+            var m = meta(node);
+            var head = el('div', 'rw-drawer-head');
+            var ic = el('span', 'rw-node-ic'); ic.style.background = m.color;
+            ic.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="' + m.icon + '"/></svg>';
+            var ht = el('div');
+            ht.append(el('div', 'rw-node-title', m.title), el('div', 'rw-node-sub', node.key));
+            var close = el('button', 'x', '×'); close.type = 'button';
+            close.addEventListener('click', function () {
+                drawer.classList.remove('open'); selected = null; render();
+            });
+            head.append(ic, ht, close);
+            drawer.appendChild(head);
+            var badge = badgeFor(node);
+            if (badge) drawer.appendChild(el('span', 'rw-node-badge on ' + badge.cls, badge.text));
+            if (results[node.key] && results[node.key].data
+                && Object.keys(results[node.key].data).length) {
+                drawer.appendChild(el('h5', '', 'Last test output'));
+                drawer.appendChild(el('pre', 'rw-pre', JSON.stringify(results[node.key].data, null, 2)));
+            }
+            var labelInput = el('input', 'form-control');
+            labelInput.placeholder = 'Node name (optional)'; labelInput.value = node.label || '';
+            labelInput.addEventListener('input', function () { node.label = labelInput.value; renderNodes(); });
+            var lg = el('div', 'form-group');
+            lg.append(el('label', '', 'Name'), labelInput);
+            drawer.appendChild(lg);
+            if (node.type !== 'trigger' && node.type !== 'event_trigger') {
+                var enLabel = el('label', '', ' Enabled');
+                var en = el('input'); en.type = 'checkbox'; en.checked = node.enabled !== false;
+                en.addEventListener('change', function () { node.enabled = en.checked; renderNodes(); });
+                enLabel.prepend(en);
+                drawer.appendChild(enLabel);
+            }
 
-        function showPayload(data) {
-            currentPayload = data;
-            renderTree(treeBox, data, function (path) {
-                var input = (lastExprInput && panel.contains(lastExprInput)) ? lastExprInput
-                    : panel.querySelector('.rw-target .rw-expr');
-                if (input) insertChip(input, path);
-            });
-            allFields = flatten(data);
-            renderFields();
-            updateAll();
+            if (node.type === 'trigger') drawer.appendChild(authEditor());
+            if (node.type === 'event_trigger') {
+                drawer.appendChild(el('p', 'text-muted',
+                    'Runs when a subscribed CRM event happens. Events are chosen on the subscription form above. Pick an event to preview its payload:'));
+                var evSel = el('select', 'form-control');
+                Object.keys(window.RW.outgoingSamples).forEach(function (ev) {
+                    var opt = el('option', '', ev); opt.value = ev; evSel.appendChild(opt);
+                });
+                evSel.value = panel.getAttribute('data-event') || 'lead.created';
+                evSel.addEventListener('change', function () {
+                    panel.setAttribute('data-event', evSel.value);
+                    setPayload(window.RW.outgoingSamples[evSel.value]);
+                    openDrawer(node);
+                });
+                drawer.appendChild(evSel);
+            }
+            if (['lead', 'client', 'project', 'task', 'ticket'].indexOf(node.type) >= 0) {
+                drawer.appendChild(fieldChips());
+                drawer.appendChild(el('h5', '', 'Field mapping'));
+                node.mapping = node.mapping || {};
+                var fields = window.RW.targetFields[node.type] || {};
+                Object.keys(fields).forEach(function (f) {
+                    drawer.appendChild(exprRow(fields[f], f, specToExpr(node.mapping[f]), function (v) {
+                        v = v.trim();
+                        if (!v) { delete node.mapping[f]; return; }
+                        var single = v.match(/^\{\{\s*\$json\.([A-Za-z0-9_\-\.]+)\s*\}\}$/);
+                        node.mapping[f] = single ? single[1] : {expression: v};
+                    }));
+                });
+                var loop = el('input', 'form-control');
+                loop.placeholder = 'Loop over array path (optional, e.g. items)';
+                loop.value = node.loop_path || '';
+                loop.addEventListener('input', function () { node.loop_path = loop.value.trim(); });
+                var loopG = el('div', 'form-group');
+                loopG.append(el('label', '', 'Loop'), loop);
+                drawer.appendChild(loopG);
+                drawer.appendChild(conditionsEditor(node));
+            }
+            if (node.type === 'condition') {
+                drawer.appendChild(fieldChips());
+                drawer.appendChild(conditionsEditor(node));
+                drawer.appendChild(el('p', 'text-muted',
+                    'Wire the green true port and amber false port to different next nodes.'));
+            }
+            if (node.type === 'transform') {
+                node.config = node.config || {mapping: {}, keep_original: false};
+                drawer.appendChild(fieldChips());
+                drawer.appendChild(el('h5', '', 'Output fields'));
+                var rowsBox = el('div');
+                function transformRow(outField, expr) {
+                    var wrap = el('div');
+                    var nameInput = el('input', 'form-control');
+                    nameInput.placeholder = 'output.field'; nameInput.value = outField || '';
+                    nameInput.style.marginBottom = '4px';
+                    var row = exprRow('Value', '', expr || '', function () { syncTransform(); });
+                    var del = el('button', 'btn btn-default btn-sm', 'Remove'); del.type = 'button';
+                    del.addEventListener('click', function () { wrap.remove(); syncTransform(); });
+                    nameInput.addEventListener('input', syncTransform);
+                    wrap.append(nameInput, row, del);
+                    wrap.style.marginBottom = '12px';
+                    rowsBox.appendChild(wrap);
+                }
+                function syncTransform() {
+                    node.config.mapping = {};
+                    rowsBox.querySelectorAll(':scope > div').forEach(function (wrap) {
+                        var name = wrap.querySelector('input').value.trim();
+                        var expr = wrap.querySelector('.rw-expr').value.trim();
+                        if (name && expr) node.config.mapping[name] = expr;
+                    });
+                }
+                Object.keys(node.config.mapping || {}).forEach(function (k) {
+                    transformRow(k, node.config.mapping[k]);
+                });
+                if (!Object.keys(node.config.mapping || {}).length) transformRow('', '');
+                var addT = el('button', 'btn btn-default btn-sm', '+ Add output field'); addT.type = 'button';
+                addT.addEventListener('click', function () { transformRow('', ''); });
+                var keepLabel = el('label', '', ' Keep original payload fields');
+                var keep = el('input'); keep.type = 'checkbox'; keep.checked = !!node.config.keep_original;
+                keep.addEventListener('change', function () { node.config.keep_original = keep.checked; });
+                keepLabel.prepend(keep);
+                drawer.append(rowsBox, addT, el('div', '', ''), keepLabel);
+            }
+            if (node.type === 'http') {
+                node.config = node.config || {url: '', method: 'POST', body: '', headers: {}};
+                drawer.appendChild(fieldChips());
+                drawer.appendChild(el('h5', '', 'Request'));
+                drawer.appendChild(exprRow('URL', '', node.config.url, function (v) { node.config.url = v.trim(); }));
+                var method = el('select', 'form-control');
+                ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].forEach(function (mm) {
+                    var opt = el('option', '', mm); opt.value = mm;
+                    if (node.config.method === mm) opt.selected = true;
+                    method.appendChild(opt);
+                });
+                method.addEventListener('change', function () { node.config.method = method.value; });
+                var mg = el('div', 'form-group');
+                mg.append(el('label', '', 'Method'), method);
+                drawer.appendChild(mg);
+                var body = el('textarea', 'form-control rw-expr'); body.rows = 4;
+                body.placeholder = 'Body template with {{ $json.… }} — empty sends the payload JSON';
+                body.value = node.config.body || '';
+                body.addEventListener('focus', function () { lastExprInput = body; });
+                body.addEventListener('input', function () { node.config.body = body.value; });
+                var bg2 = el('div', 'form-group');
+                bg2.append(el('label', '', 'Body'), body);
+                drawer.appendChild(bg2);
+                drawer.appendChild(httpAuthEditor(node));
+                drawer.appendChild(headersEditor(node));
+            }
+            if (node.type === 'none') {
+                drawer.appendChild(el('p', 'text-muted', 'Payload is stored in the log; no record is created and nothing is sent.'));
+            }
+            if (node.type !== 'trigger' && node.type !== 'event_trigger') {
+                var delBtn = el('button', 'btn btn-danger btn-sm', 'Delete node'); delBtn.type = 'button';
+                delBtn.style.marginTop = '18px';
+                delBtn.addEventListener('click', deleteSelected);
+                drawer.appendChild(delBtn);
+            }
         }
-        var globalCondBox = null;
-        panel.querySelectorAll('.rw-condrows').forEach(function (b) { if (!b.closest('.rw-action-card')) globalCondBox = b; });
-        var conds = [];
+        function headersEditor(node) {
+            var wrap = el('div');
+            wrap.appendChild(el('h5', '', 'Custom headers'));
+            var box = el('div');
+            node.config.headers = node.config.headers || {};
+            function row(name, value) {
+                var r = el('div', 'rw-condrow'); r.style.gridTemplateColumns = '1fr 1.4fr 34px';
+                var n = el('input', 'form-control'); n.placeholder = 'X-Header'; n.value = name || '';
+                var v = el('input', 'form-control'); v.placeholder = 'value / {{ $json.… }}'; v.value = value || '';
+                var del = el('button', 'btn btn-default btn-sm', '×'); del.type = 'button';
+                del.addEventListener('click', function () { r.remove(); sync(); });
+                n.addEventListener('input', sync); v.addEventListener('input', sync);
+                r.append(n, v, del); box.appendChild(r);
+            }
+            function sync() {
+                node.config.headers = {};
+                box.querySelectorAll('.rw-condrow').forEach(function (r) {
+                    var inputs = r.querySelectorAll('input');
+                    if (inputs[0].value.trim()) node.config.headers[inputs[0].value.trim()] = inputs[1].value;
+                });
+            }
+            Object.keys(node.config.headers).forEach(function (k) { row(k, node.config.headers[k]); });
+            var add = el('button', 'btn btn-default btn-sm', '+ Add header'); add.type = 'button';
+            add.addEventListener('click', function () { row('', ''); });
+            wrap.append(box, add);
+            return wrap;
+        }
+        function httpAuthEditor(node) {
+            var wrap = el('div');
+            wrap.appendChild(el('h5', '', 'Authorization'));
+            var sel = el('select', 'form-control');
+            [['none', 'None'], ['bearer', 'Bearer token'], ['basic', 'Basic auth'],
+             ['apikey', 'API key header'], ['hmac', 'HMAC signature']].forEach(function (o) {
+                var opt = el('option', '', o[1]); opt.value = o[0];
+                if ((node.config.auth_type || 'none') === o[0]) opt.selected = true;
+                sel.appendChild(opt);
+            });
+            var fieldsBox = el('div'); fieldsBox.style.marginTop = '8px';
+            function draw() {
+                fieldsBox.innerHTML = '';
+                node.config.auth_type = sel.value;
+                if (sel.value === 'none') return;
+                if (sel.value === 'basic' || sel.value === 'apikey' || sel.value === 'hmac') {
+                    var first = el('input', 'form-control');
+                    first.placeholder = sel.value === 'basic' ? 'Username' : 'Header name';
+                    first.value = sel.value === 'basic' ? (node.config.auth_username || '')
+                        : (node.config.auth_header || (sel.value === 'hmac' ? 'X-Signature' : 'X-Api-Key'));
+                    first.addEventListener('input', function () {
+                        if (sel.value === 'basic') node.config.auth_username = first.value;
+                        else node.config.auth_header = first.value;
+                    });
+                    fieldsBox.appendChild(first);
+                }
+                var cred = el('input', 'form-control'); cred.type = 'password';
+                cred.placeholder = sel.value === 'basic' ? 'Password' : 'Token / key / secret';
+                cred.value = node.config.auth_credential || '';
+                cred.style.marginTop = '6px';
+                cred.addEventListener('input', function () { node.config.auth_credential = cred.value; });
+                fieldsBox.appendChild(cred);
+            }
+            sel.addEventListener('change', draw); draw();
+            wrap.append(sel, fieldsBox);
+            return wrap;
+        }
+        function authEditor() {
+            var wrap = el('div');
+            wrap.appendChild(el('h5', '', 'Authorization'));
+            wrap.appendChild(el('p', 'text-muted',
+                'The secret URL always applies. Add another check on top if you want.'));
+            var sel = el('select', 'form-control');
+            [['none', 'None — secret URL only'], ['bearer', 'Bearer token'], ['basic', 'Basic auth'],
+             ['apikey', 'API key header'], ['hmac', 'HMAC signature']].forEach(function (o) {
+                var opt = el('option', '', o[1]); opt.value = o[0];
+                if (auth.type === o[0]) opt.selected = true;
+                sel.appendChild(opt);
+            });
+            var fieldsBox = el('div'); fieldsBox.style.marginTop = '8px';
+            var credInput = null, firstInput = null, algoSel = null;
+            function draw() {
+                fieldsBox.innerHTML = ''; credInput = null; firstInput = null; algoSel = null;
+                var cfg = auth.config || {};
+                if (sel.value !== 'none') {
+                    if (sel.value === 'basic' || sel.value === 'apikey' || sel.value === 'hmac') {
+                        firstInput = el('input', 'form-control');
+                        firstInput.placeholder = sel.value === 'basic' ? 'Username' : 'Header name';
+                        firstInput.value = sel.value === 'basic' ? (cfg.username || '')
+                            : (cfg.header || (sel.value === 'hmac' ? 'X-Signature' : 'X-Api-Key'));
+                        fieldsBox.appendChild(firstInput);
+                    }
+                    if (sel.value === 'hmac') {
+                        algoSel = el('select', 'form-control'); algoSel.style.marginTop = '6px';
+                        ['sha256', 'sha512', 'sha1'].forEach(function (a) {
+                            var opt = el('option', '', a); opt.value = a;
+                            if ((cfg.algo || 'sha256') === a) opt.selected = true;
+                            algoSel.appendChild(opt);
+                        });
+                        fieldsBox.appendChild(algoSel);
+                    }
+                    credInput = el('input', 'form-control'); credInput.type = 'password';
+                    credInput.placeholder = cfg.has_secret
+                        ? 'Credential saved — leave blank to keep, or type a new one'
+                        : (sel.value === 'basic' ? 'Password' : 'Token / key / secret');
+                    credInput.style.marginTop = '6px';
+                    fieldsBox.appendChild(credInput);
+                }
+            }
+            sel.addEventListener('change', draw); draw();
+            var ipInput = el('textarea', 'form-control'); ipInput.rows = 2;
+            ipInput.placeholder = 'IP allowlist (optional) — one IP or CIDR per line, e.g. 203.0.113.10 or 203.0.113.0/24';
+            ipInput.value = ((auth.config || {}).ip_allowlist || []).join('\n');
+            ipInput.style.marginTop = '8px';
+            var saveBtn = el('button', 'btn btn-primary btn-sm', 'Save authorization'); saveBtn.type = 'button';
+            var rotateBtn = el('button', 'btn btn-default btn-sm', 'Rotate credential'); rotateBtn.type = 'button';
+            var testBtn = el('button', 'btn btn-default btn-sm', 'Test auth'); testBtn.type = 'button';
+            var out = el('div'); out.style.marginTop = '10px';
+            function config() {
+                var cfg = {ip_allowlist: ipInput.value};
+                if (firstInput) {
+                    if (sel.value === 'basic') cfg.username = firstInput.value.trim();
+                    else cfg.header = firstInput.value.trim();
+                }
+                if (algoSel) cfg.algo = algoSel.value;
+                return cfg;
+            }
+            function save(rotate) {
+                postForm(window.RW.saveAuthUrl, panel, {
+                    id: panel.getAttribute('data-id'), auth_type: sel.value,
+                    config: JSON.stringify(config()),
+                    credential: credInput ? credInput.value : '',
+                    rotate: rotate ? 1 : ''
+                }).then(function (res) {
+                    if (!res.success) { showToast('Save failed: ' + (res.error || '')); return; }
+                    auth = {type: res.auth_type, config: res.config};
+                    panel.setAttribute('data-auth', JSON.stringify(auth));
+                    showToast('Authorization saved (' + res.auth_type + ').');
+                    if (res.generated_credential) {
+                        out.innerHTML = '';
+                        out.appendChild(el('p', '', 'New credential — copy it now, it will not be shown again:'));
+                        var inp = el('input', 'form-control'); inp.readOnly = true;
+                        inp.value = res.generated_credential;
+                        out.appendChild(inp);
+                    }
+                    draw();
+                }).catch(function () { showToast('Save failed — check your connection.'); });
+            }
+            saveBtn.addEventListener('click', function () { save(false); });
+            rotateBtn.addEventListener('click', function () {
+                if (sel.value === 'none') { showToast('Pick an auth type first.'); return; }
+                save(true);
+            });
+            testBtn.addEventListener('click', function () {
+                var headers = {};
+                var cred = credInput ? credInput.value : '';
+                if (sel.value === 'bearer' && cred) headers['Authorization'] = 'Bearer ' + cred;
+                if (sel.value === 'basic' && cred) {
+                    headers['Authorization'] = 'Basic ' + btoa((firstInput ? firstInput.value : '') + ':' + cred);
+                }
+                if (sel.value === 'apikey' && cred) {
+                    headers[firstInput && firstInput.value ? firstInput.value : 'X-Api-Key'] = cred;
+                }
+                postForm(window.RW.testAuthUrl, panel, {
+                    id: panel.getAttribute('data-id'),
+                    headers: JSON.stringify(headers), body: JSON.stringify(payload || {}), ip: ''
+                }).then(function (res) {
+                    out.innerHTML = '';
+                    out.appendChild(el('span', 'rw-node-badge on ' + (res.auth_ok ? 'ok' : 'err'),
+                        res.auth_ok ? 'Auth OK' : ('Auth failed: ' + (res.error || ''))));
+                    if (sel.value === 'hmac') {
+                        out.appendChild(el('p', 'text-muted',
+                            'HMAC test needs a signature of the body — sign the sample payload with your secret and send it from your system, or check the receive log.'));
+                    }
+                });
+            });
+            var btns = el('div'); btns.style.display = 'flex'; btns.style.gap = '6px';
+            btns.style.flexWrap = 'wrap'; btns.style.marginTop = '10px';
+            btns.append(saveBtn, rotateBtn, testBtn);
+            wrap.append(sel, fieldsBox, ipInput, btns, out);
+            return wrap;
+        }
+
+        function setPayload(data) {
+            payload = data;
+            if (selected && nodeByKey(selected)) openDrawer(nodeByKey(selected));
+        }
+        function flowJson() { return JSON.stringify({nodes: flow.nodes, connections: flow.connections}); }
+        function saveFlow() {
+            var url = mode === 'outgoing' ? window.RW.saveOutgoingFlowUrl : window.RW.saveFlowUrl;
+            return postForm(url, panel, {id: panel.getAttribute('data-id'), flow: flowJson()})
+                .then(function (res) {
+                    if (res.success) {
+                        flow = res.flow; panel.setAttribute('data-flow', JSON.stringify(flow));
+                        render();
+                        showToast('Flow saved (' + flow.nodes.length + ' nodes).');
+                    } else showToast('Save failed: ' + (res.error || 'unknown'));
+                    return res;
+                });
+        }
+        var saveBtn = panel.querySelector('.rw-save-flow');
+        if (saveBtn) saveBtn.addEventListener('click', saveFlow);
+        var testBtn = panel.querySelector('.rw-test-flow');
+        if (testBtn) testBtn.addEventListener('click', function () {
+            if (mode === 'outgoing') {
+                postForm(window.RW.testOutgoingFlowUrl, panel, {
+                    flow: flowJson(), event: panel.getAttribute('data-event') || 'lead.created'
+                }).then(function (res) {
+                    results = res.results || {}; payload = res.payload || payload;
+                    render();
+                    if (selected) openDrawer(nodeByKey(selected));
+                    showToast('Test finished — check the node badges.');
+                });
+            } else {
+                postForm(window.RW.testFlowUrl, panel, {
+                    flow: flowJson(), payload: JSON.stringify(payload || {})
+                }).then(function (res) {
+                    results = res.results || {}; render();
+                    if (selected) openDrawer(nodeByKey(selected));
+                    showToast('Test finished — check the node badges.');
+                });
+            }
+        });
+        var execBtn = panel.querySelector('.rw-execute-flow');
+        if (execBtn) execBtn.addEventListener('click', function () {
+            confirmAction('Execute this flow for real with the current payload? Records may be created and HTTP requests sent.', function () {
+                saveFlow().then(function (res) {
+                    if (!res.success) return;
+                    postForm(window.RW.executeFlowUrl, panel, {
+                        id: panel.getAttribute('data-id'), payload: JSON.stringify(payload || {})
+                    }).then(function (r2) {
+                        results = {};
+                        (r2.results || []).forEach(function (r) { results[r.key] = r; });
+                        render();
+                        if (selected) openDrawer(nodeByKey(selected));
+                        showToast('Flow executed — check the node badges.');
+                    });
+                });
+            });
+        });
+        render();
+        return {setPayload: setPayload, getPayload: function () { return payload; }};
+    }
+
+    // ---- incoming endpoint panels: flow canvas + capture + advanced ----
+    document.querySelectorAll('.rw-endpoint').forEach(function (panel) {
+        var flowApi = initFlow(panel, 'incoming');
+        var dedupeInput = panel.querySelector('.rw-dedupe');
+        dedupeInput.value = panel.getAttribute('data-dedupe') || '';
+        var condBox = panel.querySelector('.rw-condrows'), conds = [];
         try { conds = JSON.parse(panel.getAttribute('data-conditions') || '[]'); } catch (e) {}
-        if (globalCondBox) {
-            conds.forEach(function (c) { globalCondBox.appendChild(conditionRow(c)); });
-            var addGlobal = panel.querySelector('.rw-add-cond');
-            if (addGlobal) addGlobal.addEventListener('click', function () { globalCondBox.appendChild(conditionRow()); });
-        }
-        panel.querySelector('.rw-use-sample').addEventListener('click', function () { showPayload(window.RW.samplePayload); });
-        panel.querySelector('.rw-payload-select').addEventListener('change', function (e) {
-            if (!e.target.value) return;
-            try { showPayload(JSON.parse(e.target.value)); } catch (err) { showToast('That payload is not JSON.'); }
+        conds.forEach(function (c) { condBox.appendChild(conditionRow(c)); });
+        panel.querySelector('.rw-add-cond').addEventListener('click', function () {
+            condBox.appendChild(conditionRow());
         });
-        var select = panel.querySelector('.rw-payload-select');
-        if (select.options.length > 1) {
-            try { showPayload(JSON.parse(select.options[1].value)); } catch (e) {}
-        } else {
-            showPayload(window.RW.samplePayload);
-        }
         panel.querySelector('.rw-save-advanced').addEventListener('click', function () {
             var out = [];
-            if (globalCondBox) globalCondBox.querySelectorAll('.rw-condrow').forEach(function (row) {
+            condBox.querySelectorAll('.rw-condrow').forEach(function (row) {
                 var path = row.querySelector('.rw-cond-path').value.trim();
                 if (path) out.push({path: path, op: row.querySelector('.rw-cond-op').value,
                     value: row.querySelector('.rw-cond-value').value});
@@ -995,6 +1525,23 @@ window.RW = {
                 showToast(res.success ? 'Conditions & dedupe saved.' : 'Save failed.');
             }).catch(function () { showToast('Save failed — check your connection.'); });
         });
+        panel.querySelector('.rw-use-sample').addEventListener('click', function () {
+            flowApi.setPayload(window.RW.samplePayload);
+            showToast('Sample payload loaded — click a node to map fields.');
+        });
+        var select = panel.querySelector('.rw-payload-select');
+        select.addEventListener('change', function (e) {
+            if (!e.target.value) return;
+            try { flowApi.setPayload(JSON.parse(e.target.value)); }
+            catch (err) { showToast('That payload is not JSON.'); }
+        });
+        if (select.options.length > 1) {
+            try { flowApi.setPayload(JSON.parse(select.options[1].value)); } catch (e) {
+                flowApi.setPayload(window.RW.samplePayload);
+            }
+        } else {
+            flowApi.setPayload(window.RW.samplePayload);
+        }
         var timer = null, waiting = panel.querySelector('.rw-waiting');
         function stopCapture() {
             if (timer) clearInterval(timer);
@@ -1015,7 +1562,7 @@ window.RW = {
                         if (res.found) {
                             stopCapture();
                             panel.setAttribute('data-latest-log', res.log_id);
-                            showPayload(res.payload);
+                            flowApi.setPayload(res.payload);
                             showToast('Test data captured: ' + res.result);
                         }
                     }).catch(function () {});
@@ -1023,19 +1570,17 @@ window.RW = {
         });
     });
 
-    // ---- outgoing subscription panels ----
+    // ---- outgoing subscription panels: flow canvas + legacy filter ----
     document.querySelectorAll('.rw-subscription').forEach(function (panel) {
-        var treeBox = panel.querySelector('.rw-preview-tree'),
-            eventSelect = panel.querySelector('.rw-preview-event');
-        function preview() {
-            renderTree(treeBox, window.RW.outgoingSamples[eventSelect.value] || {}, null);
-        }
-        eventSelect.addEventListener('change', preview);
-        preview();
+        var flowApi = initFlow(panel, 'outgoing');
+        var event = panel.getAttribute('data-event') || 'lead.created';
+        flowApi.setPayload(window.RW.outgoingSamples[event] || {});
         var condBox = panel.querySelector('.rw-condrows'), conds = [];
         try { conds = JSON.parse(panel.getAttribute('data-conditions') || '[]'); } catch (e) {}
         conds.forEach(function (c) { condBox.appendChild(conditionRow(c)); });
-        panel.querySelector('.rw-add-cond').addEventListener('click', function () { condBox.appendChild(conditionRow()); });
+        panel.querySelector('.rw-add-cond').addEventListener('click', function () {
+            condBox.appendChild(conditionRow());
+        });
         var headerBox = panel.querySelector('.rw-headerrows'), headers = {};
         try { headers = JSON.parse(panel.getAttribute('data-headers') || '{}'); } catch (e) {}
         function headerRow(name, value) {

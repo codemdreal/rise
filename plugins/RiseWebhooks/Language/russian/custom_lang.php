@@ -16,7 +16,7 @@ $lang["rw_timeline"] = "Activity timeline";
 $lang["rw_no_activity"] = "No activity yet.";
 $lang["rw_incoming"] = "Incoming webhooks";
 $lang["rw_incoming_help"] = "Create an endpoint, POST JSON to its URL, then visualize the data and map fields visually — no JSON needed.";
-$lang["rw_visualize_map"] = "Visualize & map";
+$lang["rw_visualize_map"] = "Открыть конструктор потока";
 $lang["rw_capture_test"] = "Capture test data";
 $lang["rw_use_sample"] = "Use sample payload";
 $lang["rw_recent_payloads"] = "Recent payloads";
@@ -66,5 +66,15 @@ $lang["rw_save_pipeline"] = "Сохранить конвейер";
 
 $lang["rw_search_fields"] = "Поиск полей…";
 $lang["rw_drag_hint"] = "Перетащите поле на поле CRM или нажмите, чтобы вставить {{ \$json.… }} в активное поле.";
+
+$lang["rw_flow_builder"] = "Конструктор потока";
+$lang["rw_add_node"] = "Добавить узел";
+$lang["rw_save_flow"] = "Сохранить поток";
+$lang["rw_test_flow"] = "Тест потока";
+$lang["rw_execute_flow"] = "Выполнить поток";
+$lang["rw_authorization"] = "Авторизация";
+$lang["rw_rotate_credential"] = "Обновить учётные данные";
+$lang["rw_test_auth"] = "Тест авторизации";
+$lang["rw_ip_allowlist"] = "Разрешённые IP";
 
 return $lang;

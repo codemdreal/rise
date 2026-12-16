@@ -157,5 +157,105 @@ check('preview skipped', $prev[3]['status'] === 'skipped');
 check('preview missing required', $prev[4]['status'] === 'error');
 check('preview disabled', $prev[5]['status'] === 'disabled');
 
+
+// Visual flow builder
+$flow = Logic::sanitizeFlow(array(
+    'nodes' => array(
+        array('key' => 'trigger', 'type' => 'trigger', 'x' => 40, 'y' => 160),
+        array('key' => 'if1', 'type' => 'condition', 'x' => 320, 'y' => 160,
+            'conditions' => array(array('path' => 'amount', 'op' => 'gt', 'value' => '500'))),
+        array('key' => 'lead1', 'type' => 'lead', 'x' => 600, 'y' => 60,
+            'mapping' => array('company_name' => '{{ $json.name }}')),
+        array('key' => 'task1', 'type' => 'task', 'x' => 600, 'y' => 280,
+            'mapping' => array('title' => 'title')),
+        array('key' => 'http1', 'type' => 'http', 'x' => 880, 'y' => 60,
+            'config' => array('url' => 'https://example.com/hook', 'method' => 'POST',
+                'auth_type' => 'bearer', 'auth_credential' => 'tok123')),
+        array('key' => 'bogus', 'type' => 'nope'),
+    ),
+    'connections' => array(
+        array('from' => 'trigger', 'to' => 'if1', 'port' => 'main'),
+        array('from' => 'if1', 'to' => 'lead1', 'port' => 'true'),
+        array('from' => 'if1', 'to' => 'task1', 'port' => 'false'),
+        array('from' => 'lead1', 'to' => 'http1', 'port' => 'main'),
+        array('from' => 'lead1', 'to' => 'lead1', 'port' => 'main'),
+        array('from' => 'lead1', 'to' => 'ghost', 'port' => 'main'),
+    ),
+));
+check('flow nodes sanitized', count($flow['nodes']) === 5);
+check('flow conns sanitized', count($flow['connections']) === 4);
+check('flow positions kept', $flow['nodes'][2]['x'] === 600 && $flow['nodes'][2]['y'] === 60);
+check('flow http auth kept', $flow['nodes'][4]['config']['auth_type'] === 'bearer');
+check('flow order from trigger', Logic::flowOrder($flow)[0] === 'trigger');
+$fp = Logic::previewFlow(array('name' => 'Acme', 'title' => 'Fix', 'amount' => 900), $flow);
+check('flow preview trigger', $fp['trigger']['status'] === 'triggered');
+check('flow preview true branch', $fp['if1']['status'] === 'true' && $fp['lead1']['status'] === 'would_create');
+check('flow preview false not reached', $fp['task1']['status'] === 'not_reached');
+check('flow preview http', $fp['http1']['status'] === 'would_send');
+$fp2 = Logic::previewFlow(array('name' => 'Acme', 'title' => 'Fix', 'amount' => 10), $flow);
+check('flow preview false branch', $fp2['if1']['status'] === 'false' && $fp2['task1']['status'] === 'would_create'
+    && $fp2['lead1']['status'] === 'not_reached');
+$legacyFlow = Logic::endpointFlow(array('action' => 'lead', 'mapping' => '{"company_name":"name"}'));
+check('legacy -> flow trigger+node', count($legacyFlow['nodes']) === 2
+    && $legacyFlow['nodes'][0]['type'] === 'trigger' && count($legacyFlow['connections']) === 1);
+$storedFlow = Logic::endpointFlow(array('actions' => json_encode($flow)));
+check('stored flow roundtrip', count($storedFlow['nodes']) === 5);
+check('endpointActions from flow', count(Logic::endpointActions(array('actions' => json_encode($flow)))) === 4);
+
+// Transform node + outgoing flow preview
+$transformed = Logic::applyTransformNode(
+    array('event' => 'lead.created', 'data' => array('company_name' => 'Acme', 'phone' => '+8801')),
+    array('mapping' => array('name' => '{{ $json.data.company_name }}', 'contact.phone' => '{{ $json.data.phone }}',
+        'source' => 'rise-crm')));
+check('transform mapping', $transformed['name'] === 'Acme' && $transformed['contact']['phone'] === '+8801'
+    && $transformed['source'] === 'rise-crm' && !isset($transformed['event']));
+$outFlow = Logic::sanitizeFlow(array(
+    'nodes' => array(
+        array('key' => 'trigger', 'type' => 'event_trigger'),
+        array('key' => 'tr1', 'type' => 'transform',
+            'config' => array('mapping' => array('name' => '{{ $json.data.company_name }}'))),
+        array('key' => 'http1', 'type' => 'http',
+            'config' => array('url' => 'https://example.com/in', 'auth_type' => 'apikey',
+                'auth_header' => 'X-Key', 'auth_credential' => 'k1')),
+    ),
+    'connections' => array(
+        array('from' => 'trigger', 'to' => 'tr1'), array('from' => 'tr1', 'to' => 'http1'),
+    ),
+));
+$op = Logic::previewFlow(Logic::sampleOutgoingPayload('lead.created'), $outFlow);
+check('outgoing flow preview', $op['trigger']['status'] === 'triggered'
+    && $op['tr1']['status'] === 'transformed' && $op['tr1']['data']['name'] === 'Acme Ltd'
+    && $op['http1']['status'] === 'would_send'
+    && strpos($op['http1']['data']['body'], 'Acme Ltd') !== false);
+
+// Incoming authorization
+check('auth none ok', Logic::verifyIncomingAuth('none', array(), null, array(), '{}', '1.2.3.4')[0]);
+check('auth bearer ok', Logic::verifyIncomingAuth('bearer', array(), hash('sha256', 'tok'),
+    array('authorization' => 'Bearer tok'), '{}', '1.2.3.4')[0]);
+check('auth bearer bad', !Logic::verifyIncomingAuth('bearer', array(), hash('sha256', 'tok'),
+    array('authorization' => 'Bearer nope'), '{}', '1.2.3.4')[0]);
+check('auth apikey custom header', Logic::verifyIncomingAuth('apikey', array('header' => 'X-My-Key'),
+    hash('sha256', 'k'), array('x-my-key' => 'k'), '{}', '1.2.3.4')[0]);
+check('auth basic ok', Logic::verifyIncomingAuth('basic', array('username' => 'u'),
+    hash('sha256', 'p'), array('authorization' => 'Basic ' . base64_encode('u:p')), '{}', '1.2.3.4')[0]);
+check('auth basic bad user', !Logic::verifyIncomingAuth('basic', array('username' => 'u'),
+    hash('sha256', 'p'), array('authorization' => 'Basic ' . base64_encode('x:p')), '{}', '1.2.3.4')[0]);
+$hmacBody = '{"a":1}';
+check('auth hmac ok', Logic::verifyIncomingAuth('hmac',
+    array('header' => 'X-Sig', 'algo' => 'sha256', 'secret' => 's3cret'), null,
+    array('x-sig' => 'sha256=' . hash_hmac('sha256', $hmacBody, 's3cret')), $hmacBody, '1.2.3.4')[0]);
+check('auth hmac tampered', !Logic::verifyIncomingAuth('hmac',
+    array('header' => 'X-Sig', 'algo' => 'sha256', 'secret' => 's3cret'), null,
+    array('x-sig' => 'sha256=' . hash_hmac('sha256', $hmacBody, 's3cret')), '{"a":2}', '1.2.3.4')[0]);
+check('ip allow exact', Logic::ipAllowed('203.0.113.10', array('203.0.113.10')));
+check('ip allow cidr', Logic::ipAllowed('203.0.113.55', array('203.0.113.0/24')));
+check('ip deny cidr', !Logic::ipAllowed('198.51.100.9', array('203.0.113.0/24')));
+check('ip empty allowlist', Logic::ipAllowed('198.51.100.9', array()));
+check('auth ip blocks bearer', !Logic::verifyIncomingAuth('bearer',
+    array('ip_allowlist' => array('203.0.113.0/24')), hash('sha256', 'tok'),
+    array('authorization' => 'Bearer tok'), '{}', '198.51.100.9')[0]);
+$authCfg = Logic::sanitizeAuthConfig('apikey', array('header' => 'Bad Header!', 'ip_allowlist' => "203.0.113.10, junk, 10.0.0.0/8"));
+check('sanitize auth config', $authCfg['header'] === 'X-Api-Key' && count($authCfg['ip_allowlist']) === 2);
+
 echo "\n$pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

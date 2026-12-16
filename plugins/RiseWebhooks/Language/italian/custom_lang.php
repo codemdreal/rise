@@ -16,7 +16,7 @@ $lang["rw_timeline"] = "Activity timeline";
 $lang["rw_no_activity"] = "No activity yet.";
 $lang["rw_incoming"] = "Incoming webhooks";
 $lang["rw_incoming_help"] = "Create an endpoint, POST JSON to its URL, then visualize the data and map fields visually — no JSON needed.";
-$lang["rw_visualize_map"] = "Visualize & map";
+$lang["rw_visualize_map"] = "Apri builder di flusso";
 $lang["rw_capture_test"] = "Capture test data";
 $lang["rw_use_sample"] = "Use sample payload";
 $lang["rw_recent_payloads"] = "Recent payloads";
@@ -66,5 +66,15 @@ $lang["rw_save_pipeline"] = "Salva pipeline";
 
 $lang["rw_search_fields"] = "Cerca campi…";
 $lang["rw_drag_hint"] = "Trascina un campo su un campo CRM, o fai clic per inserire {{ \$json.… }} nel campo attivo.";
+
+$lang["rw_flow_builder"] = "Builder di flusso";
+$lang["rw_add_node"] = "Aggiungi nodo";
+$lang["rw_save_flow"] = "Salva flusso";
+$lang["rw_test_flow"] = "Prova flusso";
+$lang["rw_execute_flow"] = "Esegui flusso";
+$lang["rw_authorization"] = "Autorizzazione";
+$lang["rw_rotate_credential"] = "Ruota credenziale";
+$lang["rw_test_auth"] = "Prova autorizzazione";
+$lang["rw_ip_allowlist"] = "IP consentiti";
 
 return $lang;
