@@ -50,7 +50,8 @@ class Webhooks_settings extends Security_Controller {
                 $cfg = isset($ep->auth_config) ? json_decode((string) $ep->auth_config, true) : array();
                 $cfg = is_array($cfg) ? $cfg : array();
                 $has = !empty($cfg['secret']) || !empty($ep->auth_secret_hash);
-                unset($cfg['secret']);
+                $cfg['has_verify_token'] = !empty($cfg['verify_token_hash']);
+                unset($cfg['secret'], $cfg['verify_token_hash']);
                 $cfg['has_secret'] = $has;
                 return array('type' => isset($ep->auth_type) ? $ep->auth_type : 'none', 'config' => $cfg);
             }, array_combine(array_map(function ($ep) { return (int) $ep->id; }, $incoming), $incoming)),
@@ -218,7 +219,26 @@ class Webhooks_settings extends Security_Controller {
         $credential = trim((string) $this->request->getPost('credential'));
         $rotate = (bool) $this->request->getPost('rotate');
         $generated = null; $secretHash = null;
-        if ($type === 'hmac') {
+        if ($type === 'meta') {
+            // Credential = Meta app secret (kept in config, like HMAC).
+            // Verify token: user-supplied, rotated, or auto-generated;
+            // only its hash is stored, plain value returned once.
+            $config['secret'] = $credential !== '' ? $credential
+                : (isset($oldConfig['secret']) ? $oldConfig['secret'] : '');
+            $verifyToken = trim((string) $this->request->getPost('verify_token'));
+            if ($rotate) {
+                $generated = 'whmeta_' . bin2hex(random_bytes(18));
+                $config['verify_token_hash'] = hash('sha256', $generated);
+            } elseif ($verifyToken !== '') {
+                $config['verify_token_hash'] = hash('sha256', $verifyToken);
+            } elseif (!empty($oldConfig['verify_token_hash'])) {
+                $config['verify_token_hash'] = $oldConfig['verify_token_hash'];
+            } else {
+                $generated = 'whmeta_' . bin2hex(random_bytes(18));
+                $config['verify_token_hash'] = hash('sha256', $generated);
+            }
+            $secretHash = '';
+        } elseif ($type === 'hmac') {
             if ($rotate || ($credential === '' && empty($oldConfig['secret']))) {
                 $generated = 'whsec_' . bin2hex(random_bytes(24));
                 $config['secret'] = $generated;
@@ -240,8 +260,10 @@ class Webhooks_settings extends Security_Controller {
             $secretHash = '';
         }
         $this->store->updateIncomingAuth($id, $type, json_encode($config), $secretHash);
-        $safe = $config; unset($safe['secret']);
-        $safe['has_secret'] = $type === 'hmac' ? !empty($config['secret'])
+        $safe = $config;
+        $safe['has_verify_token'] = !empty($config['verify_token_hash']);
+        unset($safe['secret'], $safe['verify_token_hash']);
+        $safe['has_secret'] = ($type === 'hmac' || $type === 'meta') ? !empty($config['secret'])
             : ($secretHash !== null && $secretHash !== '' ? true : !empty($endpoint->auth_secret_hash));
         return $this->jsonOut(200, array('success' => true, 'auth_type' => $type,
             'config' => $safe, 'generated_credential' => $generated));
