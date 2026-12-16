@@ -117,6 +117,22 @@ class Team_members extends Security_Controller {
         }
     }
 
+
+    //only admin or role managers may assign a permission role to a new member;
+    //an inviter without that permission gets the default team member role (0),
+    //so inviting someone can never grant broader access than intended
+    private function _sanitize_assignable_role_id($role_id) {
+        $role_id = (int) $role_id;
+        if (!$role_id) {
+            return 0;
+        }
+        if (!($this->login_user->is_admin || $this->has_role_manage_permission())) {
+            return 0;
+        }
+        $role = $this->Roles_model->get_one($role_id);
+        return ($role && $role->id) ? $role_id : 0;
+    }
+
     /* open new member modal */
 
     function modal_form() {
@@ -190,7 +206,7 @@ class Team_members extends Security_Controller {
             $user_data["role_id"] = 0;
         } else {
             $user_data["is_admin"] = 0;
-            $user_data["role_id"] = $role_id;
+            $user_data["role_id"] = $this->_sanitize_assignable_role_id($role_id);
         }
 
         if ($password) {
@@ -275,7 +291,7 @@ class Team_members extends Security_Controller {
 
         $send_email = array();
 
-        $role_id = $this->request->getPost('role');
+        $role_id = $this->_sanitize_assignable_role_id($this->request->getPost('role'));
 
         foreach ($email_array as $email) {
             if ($this->Users_model->is_email_exists($email)) {
