@@ -64,4 +64,7 @@ $lang["rw_pipeline_help"] = "(jeden webhook, wiele rekordów — po kolei, łąc
 $lang["rw_add_action"] = "Dodaj akcję";
 $lang["rw_save_pipeline"] = "Zapisz potok";
 
+$lang["rw_search_fields"] = "Szukaj pól…";
+$lang["rw_drag_hint"] = "Przeciągnij pole na pole CRM lub kliknij, aby wstawić {{ \$json.… }} do aktywnego pola.";
+
 return $lang;
