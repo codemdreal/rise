@@ -64,4 +64,7 @@ $lang["rw_pipeline_help"] = "(um webhook, vários registos — por ordem, ligado
 $lang["rw_add_action"] = "Adicionar ação";
 $lang["rw_save_pipeline"] = "Guardar pipeline";
 
+$lang["rw_search_fields"] = "Pesquisar campos…";
+$lang["rw_drag_hint"] = "Arraste um campo para um campo do CRM ou clique para inserir {{ \$json.… }} no campo ativo.";
+
 return $lang;
