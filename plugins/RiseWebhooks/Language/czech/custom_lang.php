@@ -64,4 +64,7 @@ $lang["rw_pipeline_help"] = "(jeden webhook, mnoho záznamů — v pořadí, aut
 $lang["rw_add_action"] = "Přidat akci";
 $lang["rw_save_pipeline"] = "Uložit pipeline";
 
+$lang["rw_search_fields"] = "Hledat pole…";
+$lang["rw_drag_hint"] = "Přetáhněte pole na pole CRM, nebo kliknutím vložte {{ \$json.… }} do aktivního pole.";
+
 return $lang;
