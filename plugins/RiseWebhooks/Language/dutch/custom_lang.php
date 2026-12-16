@@ -64,4 +64,7 @@ $lang["rw_pipeline_help"] = "(één webhook, veel records — op volgorde, autom
 $lang["rw_add_action"] = "Actie toevoegen";
 $lang["rw_save_pipeline"] = "Pipeline opslaan";
 
+$lang["rw_search_fields"] = "Velden zoeken…";
+$lang["rw_drag_hint"] = "Sleep een veld naar een CRM-veld, of klik om {{ \$json.… }} in het actieve veld in te voegen.";
+
 return $lang;
