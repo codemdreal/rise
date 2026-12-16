@@ -64,4 +64,7 @@ $lang["rw_pipeline_help"] = "(один вебхук, много записей �
 $lang["rw_add_action"] = "Добавить действие";
 $lang["rw_save_pipeline"] = "Сохранить конвейер";
 
+$lang["rw_search_fields"] = "Поиск полей…";
+$lang["rw_drag_hint"] = "Перетащите поле на поле CRM или нажмите, чтобы вставить {{ \$json.… }} в активное поле.";
+
 return $lang;
