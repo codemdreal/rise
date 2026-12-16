@@ -18,6 +18,9 @@ use RiseWebhooks\Libraries\Store;
 class Webhook_incoming extends Controller {
 
     public function receive($token = '') {
+        // Model ci_save() activity logging needs general/date_time helpers,
+        // which App_Controller normally loads; this controller bypasses it.
+        helper(array('general', 'date_time'));
         $store = new Store();
         $endpoint = $store->findIncomingByToken($token);
         if (!$endpoint) {
