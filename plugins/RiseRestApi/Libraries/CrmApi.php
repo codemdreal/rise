@@ -336,6 +336,29 @@ class CrmApi {
             $data['created_by'] = (int) $user->id;
         }
 
+        // RISE tables have NOT NULL columns without DB defaults (tasks:
+        // status_id/priority_id/collaborators/...; projects: client_id/
+        // starred_by/...; tickets: creator_name/display_id/...). Under
+        // strict SQL mode omitting them 500s, so fill sensible defaults.
+        if ($entity === 'tasks') {
+            if (empty($data['status_id'])) {
+                $row = $this->db->table($this->table('task_status'))
+                    ->where('deleted', 0)->orderBy('sort')->get(1)->getRow();
+                $data['status_id'] = $row ? (int) $row->id : 1;
+            }
+            if (empty($data['priority_id'])) {
+                $data['priority_id'] = 1;
+            }
+            if (!isset($data['project_id'])) {
+                $data['project_id'] = 0;
+            }
+        }
+        if ($entity === 'tickets') {
+            $data['creator_name'] = trim($user->first_name . ' ' . $user->last_name);
+            $data['creator_email'] = isset($user->email) ? $user->email : '';
+        }
+        $data = $this->fillNotNullDefaults($cfg['table'], $data);
+
         $modelClass = $cfg['model'];
         $model = new $modelClass();
         $id = $model->ci_save($data);
@@ -346,6 +369,33 @@ class CrmApi {
             $this->insertTicketComment((int) $id, (string) $args['description'], $user, false);
         }
         return $this->getEntity($entity, (int) $id, $user, $perms);
+    }
+
+    /** Fill NOT NULL/no-default columns with type-appropriate empties. */
+    private function fillNotNullDefaults($table, array $data) {
+        try {
+            $cols = $this->db->query('SHOW COLUMNS FROM `' . $this->table($table) . '`')->getResult();
+        } catch (\Throwable $e) {
+            return $data;
+        }
+        foreach ($cols as $col) {
+            $name = $col->Field;
+            if ($name === 'id' || isset($data[$name])) {
+                continue;
+            }
+            if (strtoupper((string) $col->Null) !== 'NO' || $col->Default !== null) {
+                continue;
+            }
+            $type = strtolower((string) $col->Type);
+            if (preg_match('/int|decimal|float|double|bit/', $type)) {
+                $data[$name] = 0;
+            } elseif (preg_match('/date|time/', $type)) {
+                $data[$name] = date('Y-m-d H:i:s');
+            } else {
+                $data[$name] = '';
+            }
+        }
+        return $data;
     }
 
     public function updateEntity($entity, $id, array $args, $user, array $perms) {
