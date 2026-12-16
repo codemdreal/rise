@@ -19,6 +19,9 @@ class Api extends Controller {
     private $crm;
 
     public function __construct() {
+        // Model ci_save() activity logging needs general/date_time helpers,
+        // which App_Controller normally loads; this controller bypasses it.
+        helper(array('general', 'date_time'));
         $this->store = new Store();
         $this->crm = new CrmApi();
     }
@@ -123,7 +126,9 @@ class Api extends Controller {
             return $this->json($e->status, array('error' => array('message' => $e->getMessage())));
         } catch (\Throwable $e) {
             log_message('error', '[RiseRestApi] {exception}', array('exception' => $e));
-            $this->store->audit($tokenId, $userId, $method, $path, 500, 'Internal server error', $ip);
+            // Audit keeps the real cause (admin-visible); response stays generic.
+            $this->store->audit($tokenId, $userId, $method, $path, 500,
+                get_class($e) . ': ' . $e->getMessage(), $ip);
             return $this->json(500, array('error' => array('message' => 'Internal server error')));
         }
     }
