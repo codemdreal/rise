@@ -283,6 +283,10 @@ class Logic {
                         $clean['separator'] = isset($spec['separator']) ? mb_substr((string) $spec['separator'], 0, 10) : ' ';
                     }
                 }
+                if (isset($spec['expression']) && trim((string) $spec['expression']) !== '') {
+                    $expr = self::sanitizeExpression((string) $spec['expression']);
+                    if ($expr !== '') { $clean['expression'] = $expr; }
+                }
                 if (!empty($spec['from_step'])) {
                     $step = preg_replace('/[^A-Za-z0-9_\-]/', '', (string) $spec['from_step']);
                     if ($step !== '') { $clean['from_step'] = $step; }
@@ -291,7 +295,10 @@ class Logic {
                 continue;
             }
             $path = trim((string) $spec);
-            if ($path !== '' && strlen($path) <= 200
+            if (strpos($path, '{{') !== false) {
+                $expr = self::sanitizeExpression($path);
+                if ($expr !== '') { $out[$target] = array('expression' => $expr); }
+            } elseif ($path !== '' && strlen($path) <= 200
                 && preg_match('/^[A-Za-z0-9_\-\.]+$/', $path)) {
                 $out[$target] = $path;
             }
@@ -330,7 +337,17 @@ class Logic {
     /** Apply one mapping spec: "path" or {path, default, concat[], separator}. */
     public static function applyTransform(array $payload, $spec, array $steps = array()) {
         if (!is_array($spec)) {
+            if (strpos((string) $spec, '{{') !== false) {
+                return self::resolveExpression($payload, (string) $spec, $steps);
+            }
             return self::dig($payload, (string) $spec);
+        }
+        if (!empty($spec['expression'])) {
+            $value = self::resolveExpression($payload, (string) $spec['expression'], $steps);
+            if (($value === null || $value === '') && isset($spec['default'])) {
+                return $spec['default'];
+            }
+            return $value;
         }
         if (!empty($spec['from_step']) && isset($steps[$spec['from_step']])) {
             return $steps[$spec['from_step']];
@@ -437,6 +454,104 @@ class Logic {
                 'conditions' => self::sanitizeConditions(isset($a['conditions']) ? $a['conditions'] : array()),
             );
             if (count($out) >= 20) { break; }
+        }
+        return $out;
+    }
+
+
+    /** n8n-style expression: {{ $json.contact.email }}, mixed text like
+     *  "Lead from {{ $json.source }}", and {{ $steps.client }} for ids
+     *  created by earlier pipeline steps. Unknown/missing -> empty.
+     *  A lone expression keeps the raw scalar type (numbers stay numbers). */
+    public static function resolveExpression(array $payload, $expression, array $steps = array()) {
+        $expr = trim((string) $expression);
+        $pattern = '/\{\{\s*\$(json|steps?)(?:\.([A-Za-z0-9_\-\.]+)|\[\s*[\'"]([^\'"]+)[\'"]\s*\])?\s*\}\}/';
+        if (preg_match('/^' . substr($pattern, 1, -1) . '$/', $expr, $m)) {
+            return self::expressionValue($payload, $m, $steps);
+        }
+        $out = preg_replace_callback($pattern, function ($m) use ($payload, $steps) {
+            $v = self::expressionValue($payload, $m, $steps);
+            return $v === null ? '' : (string) $v;
+        }, $expr);
+        // Any leftover {{ ... }} is not a supported expression: drop it.
+        $out = preg_replace('/\{\{.*?\}\}/s', '', $out);
+        return trim($out);
+    }
+
+    private static function expressionValue(array $payload, array $m, array $steps) {
+        $root = $m[1];
+        $path = isset($m[2]) && $m[2] !== '' ? $m[2] : (isset($m[3]) ? $m[3] : '');
+        if ($root === 'json') {
+            return $path === '' ? null : self::dig($payload, $path);
+        }
+        $key = explode('.', $path)[0];
+        return isset($steps[$key]) ? $steps[$key] : null;
+    }
+
+    /** Keep an expression template safe: plain text + supported chips only. */
+    public static function sanitizeExpression($expression) {
+        $expr = mb_substr(trim((string) $expression), 0, 1000);
+        $expr = preg_replace('/[<>]/', '', $expr);
+        // Remove unsupported {{ ... }} blocks, keep supported chips.
+        $expr = preg_replace_callback('/\{\{(.*?)\}\}/s', function ($m) {
+            return preg_match('/^\s*\$(json|steps?)(?:\.[A-Za-z0-9_\-\.]+|\[\s*[\'"][^\'"]+[\'"]\s*\])?\s*$/', $m[1])
+                ? '{{' . $m[1] . '}}' : '';
+        }, $expr);
+        return trim($expr);
+    }
+
+    /** Dry-run preview of a pipeline against a payload (no DB writes):
+     *  per step the resolved record, condition result and problems.
+     *  Earlier-step ids are shown as placeholders like "(client id)". */
+    public static function previewPipeline(array $payload, array $actions) {
+        $steps = array();
+        $out = array();
+        foreach (self::sanitizeActions($actions) as $action) {
+            $key = $action['key']; $type = $action['type'];
+            if (empty($action['enabled'])) {
+                $out[] = array('key' => $key, 'type' => $type, 'status' => 'disabled', 'data' => array());
+                continue;
+            }
+            if ($type === 'none') {
+                $out[] = array('key' => $key, 'type' => $type, 'status' => 'logged', 'data' => array());
+                continue;
+            }
+            $cfg = self::incomingActions()[$type];
+            $items = array($payload);
+            $loopCount = null;
+            if (!empty($action['loop_path'])) {
+                $raw = self::digRaw($payload, $action['loop_path']);
+                if (!is_array($raw)) {
+                    $out[] = array('key' => $key, 'type' => $type, 'status' => 'error',
+                        'error' => 'loop_path "' . $action['loop_path'] . '" is not an array in payload', 'data' => array());
+                    continue;
+                }
+                $loopCount = count($raw);
+                $items = array_slice(array_values($raw), 0, 100);
+                if (!$items) { $items = array(array()); }
+            }
+            $first = is_array($items[0]) ? array_merge($payload, $items[0]) : $payload;
+            if (!self::evaluateConditions($first, $action['conditions'])) {
+                $out[] = array('key' => $key, 'type' => $type, 'status' => 'skipped',
+                    'message' => 'Conditions not matched', 'data' => array(), 'loop_count' => $loopCount);
+                continue;
+            }
+            $data = self::mapPayload($first, $action['mapping'], $cfg['fields'], $steps);
+            if (empty($data['client_id']) && in_array('client_id', $cfg['fields'], true)) {
+                foreach (array('client', 'lead') as $t) {
+                    if (!empty($steps[$t])) { $data['client_id'] = $steps[$t]; break; }
+                }
+            }
+            if (empty($data['project_id']) && in_array('project_id', $cfg['fields'], true) && !empty($steps['project'])) {
+                $data['project_id'] = $steps['project'];
+            }
+            $missing = empty($data[$cfg['required']]) ? $cfg['required'] : null;
+            $out[] = array('key' => $key, 'type' => $type,
+                'status' => $missing ? 'error' : 'would_create',
+                'error' => $missing ? 'Missing required field: ' . $missing : null,
+                'data' => array_merge($cfg['defaults'], $data), 'loop_count' => $loopCount);
+            $steps[$key] = '(' . $key . ' id)';
+            $steps[$type] = '(' . $type . ' id)';
         }
         return $out;
     }
