@@ -3,9 +3,10 @@
 
 <head>
     <?php echo view('includes/head'); ?>
+    <?php echo view('signin/auth_premium_styles'); ?>
 </head>
 
-<body class="public-view signup-page">
+<body class="public-view signup-page auth-premium">
     <?php
 
     $margin_top_class = "";
@@ -27,9 +28,12 @@
             }
         </style>
     <?php } ?>
-    <div class="scrollable-page <?php echo $margin_top_class; ?>">
+    <div class="auth-split <?php echo $margin_top_class; ?>">
+        <?php echo view("signin/auth_brand_panel"); ?>
+        <main class="auth-main">
+        <div class="auth-mobile-brand"><span class="auth-mobile-mark">R</span><span><b><?php echo get_setting("app_title") ? get_setting("app_title") : app_lang("dashboard"); ?></b><span><?php echo app_lang("auth_brand_eyebrow"); ?></span></span></div>
         <div class="form-signin">
-            <div class="card bg-white clearfix">
+            <div class="card auth-card clearfix">
                 <?php
                 $redirect = isset($redirect) ? $redirect : "";
                 $signin_url = get_uri_with_redirect("signin", $redirect);
@@ -69,10 +73,10 @@
 
                 $is_result_page = isset($result_panels[$signup_type]) && !in_array($signup_type, array("verification_sent", "account_created"));
                 ?>
-                <div class="card-header text-center <?php echo $is_result_page ? "hide" : ""; ?>" id="signup-header">
+                <div class="card-header auth-head <?php echo $is_result_page ? "hide" : ""; ?>" id="signup-header">
                     <h2 class="form-signin-heading"><?php echo app_lang('signup'); ?></h2>
                     <?php if ($signup_message) { ?>
-                        <p class="mb0"><?php echo $signup_message; ?></p>
+                        <p class="auth-sub"><?php echo $signup_message; ?></p>
                     <?php } ?>
                 </div>
                 <div id="signup-box" class="card-body p30 rounded-bottom">
@@ -251,7 +255,7 @@
 
                     <div class="form-group">
                         <div class="col-md-12">
-                            <button class="w-100 btn btn-lg btn-primary" type="submit"><?php echo $signup_type == "send_verify_email" ? app_lang("get_started") : app_lang('signup'); ?></button>
+                            <button class="w-100 btn auth-btn" type="submit"><?php echo $signup_type == "send_verify_email" ? app_lang("get_started") : app_lang('signup'); ?></button>
                         </div>
                     </div>
 
@@ -266,6 +270,7 @@
         </div>
 
         <?php echo view("includes/footer"); ?>
+        </main>
         <?php
         //ai chat of the public visitors (these pages don't use the main layout)
         if (\App\Libraries\AI_chatbox::is_customer_chat_enabled("public")) {
@@ -275,15 +280,6 @@
     </div>
     <script type="text/javascript">
         $(document).ready(function() {
-            var windowHeight = $(window).height();
-            if (isMobile()) {
-                var padding = 0.05 * windowHeight;
-            } else {
-                var padding = 0.18 * windowHeight;
-            }
-
-            $(".form-signin").css("min-height", windowHeight - padding); //min-height: a long form must not run over the footer
-
             $("#signup-form").appForm({
                 isModal: false,
                 onSubmit: function() {
@@ -326,14 +322,6 @@
             });
 
 
-            if ($(window).width() <= 640) {
-                //phones scroll the page natively (like setPageScrollable), so the browser bar can collapse
-                $("html, body").css({"overflow": "initial"});
-            } else {
-                initScrollbar('.scrollable-page', {
-                    setHeight: $(window).height() - $(".scrollable-page").offset().top //the top menu adds a top margin
-                });
-            }
         });
     </script>
 </body>
