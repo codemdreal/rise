@@ -122,5 +122,40 @@ check('stored pipeline wins', count($multi) === 4 && $multi[1]['type'] === 'proj
 check('digRaw array', Logic::digRaw(array('items' => array(array('t' => 1))), 'items')[0]['t'] === 1);
 check('project fields', isset(Logic::targetFields('project')['client_id']));
 
+
+// n8n-style expressions
+$ep = array('name' => 'Acme', 'contact' => array('email' => 'a@b.c'), 'amount' => 500, 'source' => 'web');
+check('expr lone', Logic::resolveExpression($ep, '{{ $json.contact.email }}') === 'a@b.c');
+check('expr keeps number', Logic::resolveExpression($ep, '{{ $json.amount }}') === 500);
+check('expr mixed text', Logic::resolveExpression($ep, 'Lead {{ $json.name }} via {{ $json.source }}') === 'Lead Acme via web');
+check('expr missing empty', Logic::resolveExpression($ep, 'x{{ $json.nope }}y') === 'xy');
+check('expr step id', Logic::resolveExpression($ep, '{{ $steps.client }}', array('client' => 42)) === 42);
+check('expr bracket', Logic::resolveExpression($ep, "{{ \$json['name'] }}") === 'Acme');
+check('expr unsupported dropped', Logic::resolveExpression($ep, 'a {{ evil() }} b') === 'a  b');
+check('sanitize expr keeps chip', Logic::sanitizeExpression('Hi {{ $json.name }} {{ phpinfo() }}') === 'Hi {{ $json.name }}');
+$em = Logic::mapPayload($ep, array('company_name' => '{{ $json.name }} Ltd', 'phone' => array('expression' => '{{ $json.contact.phone }}', 'default' => 'n/a')), array('company_name', 'phone'));
+check('mapPayload expression', $em['company_name'] === 'Acme Ltd' && $em['phone'] === 'n/a');
+$esm = Logic::sanitizeMapping(array('company_name' => '{{ $json.name }}', 'website' => array('expression' => '{{ $json.site }}')), 'lead');
+check('sanitize expression mapping', $esm['company_name']['expression'] === '{{ $json.name }}' && isset($esm['website']['expression']));
+
+// Dry-run preview
+$prev = Logic::previewPipeline(
+    array('name' => 'Acme', 'title' => 'Site', 'items' => array(array('title' => 'A'), array('title' => 'B')), 'kind' => 'work'),
+    array(
+        array('key' => 'client', 'type' => 'client', 'mapping' => array('company_name' => '{{ $json.name }}')),
+        array('key' => 'proj', 'type' => 'project', 'mapping' => array('title' => 'title')),
+        array('key' => 'tasks', 'type' => 'task', 'loop_path' => 'items', 'mapping' => array('title' => 'title')),
+        array('key' => 'skipme', 'type' => 'ticket', 'mapping' => array('title' => 'title'),
+            'conditions' => array(array('path' => 'kind', 'op' => 'equals', 'value' => 'other'))),
+        array('key' => 'bad', 'type' => 'lead', 'mapping' => array('phone' => 'nope')),
+        array('key' => 'off', 'type' => 'task', 'enabled' => false, 'mapping' => array('title' => 'title')),
+    ));
+check('preview client', $prev[0]['status'] === 'would_create' && $prev[0]['data']['company_name'] === 'Acme');
+check('preview auto-link placeholder', $prev[1]['data']['client_id'] === '(client id)');
+check('preview loop', $prev[2]['loop_count'] === 2 && $prev[2]['data']['title'] === 'A' && $prev[2]['data']['project_id'] === '(project id)');
+check('preview skipped', $prev[3]['status'] === 'skipped');
+check('preview missing required', $prev[4]['status'] === 'error');
+check('preview disabled', $prev[5]['status'] === 'disabled');
+
 echo "\n$pass passed, $fail failed\n";
 exit($fail ? 1 : 0);
