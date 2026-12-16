@@ -64,4 +64,7 @@ $lang["rw_pipeline_help"] = "(ένα webhook, πολλές εγγραφές — 
 $lang["rw_add_action"] = "Προσθήκη ενέργειας";
 $lang["rw_save_pipeline"] = "Αποθήκευση ροής";
 
+$lang["rw_search_fields"] = "Αναζήτηση πεδίων…";
+$lang["rw_drag_hint"] = "Σύρετε ένα πεδίο σε πεδίο CRM ή κάντε κλικ για εισαγωγή {{ \$json.… }} στο ενεργό πεδίο.";
+
 return $lang;
