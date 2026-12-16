@@ -64,5 +64,38 @@ $actions = Logic::incomingActions();
 check('actions', array_keys($actions) === array('none', 'lead', 'client', 'task', 'ticket'));
 check('lead defaults', $actions['lead']['defaults']['is_lead'] === 1);
 
+
+// Visual builder helpers
+$flat = Logic::flattenPayload(array('name' => 'Acme', 'contact' => array('phone' => '+8801', 'vip' => true), 'tags' => array('a', 'b')));
+$paths = array_column($flat, 'path');
+check('flatten nested', in_array('contact.phone', $paths, true) && in_array('tags.0', $paths, true));
+check('flatten types', $flat[array_search('contact.vip', $paths)]['type'] === 'boolean');
+check('target fields lead', isset(Logic::targetFields('lead')['company_name']));
+check('target fields none', Logic::targetFields('none') === array());
+check('sample payload', Logic::sampleIncomingPayload()['contact']['phone'] !== '');
+check('outgoing sample', Logic::sampleOutgoingPayload('lead.created')['event'] === 'lead.created');
+
+// Transforms: default + concat
+$tp = array('first' => 'Md', 'last' => 'Real', 'city' => '');
+check('transform concat', Logic::applyTransform($tp, array('concat' => array('first', 'last'), 'separator' => ' ')) === 'Md Real');
+check('transform default', Logic::applyTransform($tp, array('path' => 'city', 'default' => 'Dhaka')) === 'Dhaka');
+check('transform plain', Logic::applyTransform($tp, 'first') === 'Md');
+$tm = Logic::mapPayload($tp, array('company_name' => array('concat' => array('first', 'last'))), array('company_name'));
+check('mapPayload transform', $tm['company_name'] === 'Md Real');
+$sm = Logic::sanitizeMapping(array('company_name' => array('path' => 'name', 'default' => 'X'), 'evil' => 'name', 'phone' => 'bad path!'), 'lead');
+check('sanitize mapping object', isset($sm['company_name']['default']) && !isset($sm['evil']) && !isset($sm['phone']));
+
+// Conditions
+check('cond equals pass', Logic::evaluateConditions(array('source' => 'web'), array(array('path' => 'source', 'op' => 'equals', 'value' => 'web'))));
+check('cond equals fail', !Logic::evaluateConditions(array('source' => 'ads'), array(array('path' => 'source', 'op' => 'equals', 'value' => 'web'))));
+check('cond contains', Logic::evaluateConditions(array('msg' => 'Hello World'), array(array('path' => 'msg', 'op' => 'contains', 'value' => 'world'))));
+check('cond exists/gt', Logic::evaluateConditions(array('amount' => 600), array(array('path' => 'amount', 'op' => 'gt', 'value' => '500'))));
+check('cond empty passes', Logic::evaluateConditions(array(), array()));
+check('sanitize conditions', count(Logic::sanitizeConditions(array(array('path' => 'a.b', 'op' => 'bogus', 'value' => '1'), array('path' => 'bad path')))) === 1);
+
+// Dedupe
+check('dedupe same', Logic::dedupeHash(array('id' => 7), 'id') === Logic::dedupeHash(array('id' => 7, 'x' => 1), 'id'));
+check('dedupe missing null', Logic::dedupeHash(array(), 'id') === null);
+
 echo "\n$pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

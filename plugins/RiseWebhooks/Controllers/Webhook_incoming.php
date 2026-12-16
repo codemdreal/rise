@@ -37,10 +37,26 @@ class Webhook_incoming extends Controller {
             $raw = json_encode($payload);
         }
 
+        $headers = array();
+        foreach ($this->request->headers() as $name => $header) {
+            $headers[$name] = method_exists($header, 'getValueLine') ? $header->getValueLine() : (string) $header;
+        }
+        unset($headers['Cookie'], $headers['cookie']);
+        $conditions = isset($endpoint->conditions) ? json_decode((string) $endpoint->conditions, true) : null;
+        if (!Logic::evaluateConditions($payload, $conditions)) {
+            $store->logIncoming($endpoint->id, $raw, 'Skipped: conditions not matched', null, $this->request->getIPAddress(), $headers);
+            return $this->json(200, array('success' => true, 'action' => 'skipped', 'message' => 'Conditions not matched'));
+        }
+        $dedupeHash = Logic::dedupeHash($payload, isset($endpoint->dedupe_path) ? $endpoint->dedupe_path : null);
+        if (!empty($endpoint->dedupe_path) && $store->isDuplicate($endpoint->id, $dedupeHash)) {
+            $store->logIncoming($endpoint->id, $raw, 'Duplicate: already received', null, $this->request->getIPAddress(), $headers, $dedupeHash);
+            return $this->json(200, array('success' => true, 'action' => 'duplicate', 'message' => 'Duplicate payload ignored'));
+        }
+
         $action = $endpoint->action;
         $actions = Logic::incomingActions();
         if ($action === 'none' || !isset($actions[$action]) || !$actions[$action]) {
-            $store->logIncoming($endpoint->id, $raw, 'Logged only (no action)', null, $this->request->getIPAddress());
+            $store->logIncoming($endpoint->id, $raw, 'Logged only (no action)', null, $this->request->getIPAddress(), $headers, $dedupeHash);
             return $this->json(200, array('success' => true, 'action' => 'none', 'message' => 'Payload received and logged'));
         }
 
@@ -48,7 +64,7 @@ class Webhook_incoming extends Controller {
         $mapping = json_decode((string) $endpoint->mapping, true);
         $data = Logic::mapPayload($payload, is_array($mapping) ? $mapping : array(), $cfg['fields']);
         if (empty($data[$cfg['required']])) {
-            $store->logIncoming($endpoint->id, $raw, 'Rejected: missing required field ' . $cfg['required'], null, $this->request->getIPAddress());
+            $store->logIncoming($endpoint->id, $raw, 'Rejected: missing required field ' . $cfg['required'], null, $this->request->getIPAddress(), $headers, $dedupeHash);
             return $this->json(422, array(
                 'success' => false,
                 'error' => 'Missing required field: ' . $cfg['required'],
@@ -76,15 +92,15 @@ class Webhook_incoming extends Controller {
             $model = new $modelClass();
             $id = $model->ci_save($data);
         } catch (\Throwable $e) {
-            $store->logIncoming($endpoint->id, $raw, 'Error: ' . $e->getMessage(), null, $this->request->getIPAddress());
+            $store->logIncoming($endpoint->id, $raw, 'Error: ' . $e->getMessage(), null, $this->request->getIPAddress(), $headers, $dedupeHash);
             return $this->json(500, array('success' => false, 'error' => 'Could not create ' . $action));
         }
         if (!$id) {
-            $store->logIncoming($endpoint->id, $raw, 'Error: create returned no id', null, $this->request->getIPAddress());
+            $store->logIncoming($endpoint->id, $raw, 'Error: create returned no id', null, $this->request->getIPAddress(), $headers, $dedupeHash);
             return $this->json(500, array('success' => false, 'error' => 'Could not create ' . $action));
         }
 
-        $store->logIncoming($endpoint->id, $raw, 'Created ' . $action . ' #' . $id, $id, $this->request->getIPAddress());
+        $store->logIncoming($endpoint->id, $raw, 'Created ' . $action . ' #' . $id, $id, $this->request->getIPAddress(), $headers, $dedupeHash);
         return $this->json(201, array('success' => true, 'action' => $action, 'id' => (int) $id));
     }
 

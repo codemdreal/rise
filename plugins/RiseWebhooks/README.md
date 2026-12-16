@@ -63,3 +63,11 @@ Failures (non-2xx or timeout) retry after 1m, 5m, 30m, 2h, 12h
 Events fire from RISE's data hooks, so changes made in the UI, via the
 REST API plugin, via MCP, or by an incoming webhook all trigger outgoing
 webhooks the same way.
+
+## v2.0 Visual dashboard
+
+- Stats cards + 14-day received/sent/failed chart + activity timeline
+- Per-endpoint **Visualize & map**: JSON tree, click field to map, recent payloads, sample payload, **Capture test data** (waiting mode, auto-shows fields)
+- Mapping transforms: default value, concat multiple paths with separator; optional JSON view
+- Conditions (equals/contains/exists/gt/lt…) for incoming + outgoing; duplicate detection by payload path
+- Outgoing payload preview, custom headers; delivery/incoming search+filter, headers & response viewer, replay/resend, CSV export

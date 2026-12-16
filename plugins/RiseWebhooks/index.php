@@ -2,8 +2,8 @@
 /*
 Plugin Name: Rise Webhooks
 Plugin URL: https://intern.digi5.net/webhooks_settings
-Description: Incoming + outgoing webhooks for Rise CRM. Incoming endpoints receive JSON and create leads/clients/tasks/tickets with configurable field mapping. Outgoing subscriptions send signed (HMAC-SHA256) event payloads with automatic retries and a delivery log.
-Version: 1.0.0
+Description: Incoming + outgoing webhooks for Rise CRM. Advanced visual webhooks: dashboard stats/charts, payload visualizer, visual field mapping with transforms, capture test data, conditions, duplicate detection, outgoing preview, replay, search/filter, headers/response viewer and CSV export. Incoming creates leads/clients/tasks/tickets; outgoing sends signed (HMAC-SHA256) events with retries.
+Version: 2.0.0
 Requires at least: 3.0
 Author: DIGI5 LTD
 Author URL: https://digi5.net

@@ -36,6 +36,10 @@ class Dispatcher {
         $payload = Logic::payload($event, $id, $data);
         $json = json_encode($payload);
         foreach ($this->store->subscriptionsFor($event) as $sub) {
+            $conditions = isset($sub->conditions) ? json_decode((string) $sub->conditions, true) : null;
+            if (!Logic::evaluateConditions($payload, $conditions)) {
+                continue; // subscription filter did not match
+            }
             $deliveryId = $this->store->createDelivery($sub->id, $event, $json);
             $this->attempt($sub, $deliveryId, $event, $json, 1);
         }
@@ -101,6 +105,15 @@ class Dispatcher {
             'X-Rise-Delivery: ' . (int) $deliveryId,
             'X-Rise-Signature: ' . Logic::sign($sub->secret, $json),
         );
+        $custom = isset($sub->custom_headers) ? json_decode((string) $sub->custom_headers, true) : null;
+        if (is_array($custom)) {
+            foreach ($custom as $name => $value) {
+                if (preg_match('/^[A-Za-z0-9\-]+$/', (string) $name)) {
+                    $headers[] = $name . ': ' . str_replace(array("\r", "\n"), '', (string) $value);
+                }
+            }
+        }
+        $this->store->updateDelivery($deliveryId, array('headers' => json_encode($headers)));
         if (function_exists('curl_init')) {
             $ch = curl_init($sub->url);
             curl_setopt_array($ch, array(
@@ -134,5 +147,14 @@ class Dispatcher {
             $code = (int) $m[1];
         }
         return array($code, $body === false ? 'Request failed' : (string) $body);
+    }
+
+    /** Replay/resend one delivery now (resets attempt counter). */
+    public function replay($deliveryId) {
+        $delivery = $this->store->getDelivery($deliveryId);
+        if (!$delivery) { return array(false, 0); }
+        $sub = $this->store->getOutgoing($delivery->subscription_id);
+        if (!$sub) { return array(false, 0); }
+        return $this->attempt($sub, $delivery->id, $delivery->event, $delivery->payload, 1);
     }
 }

@@ -90,6 +90,23 @@ class Store {
             KEY `subscription_id` (`subscription_id`, `created_at`),
             KEY `retry` (`status`, `next_retry_at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        // Advanced columns (idempotent migration for existing installs).
+        $this->addColumn($i, 'conditions', 'TEXT NULL');
+        $this->addColumn($i, 'dedupe_path', 'VARCHAR(200) NULL');
+        $this->addColumn($il, 'headers', 'TEXT NULL');
+        $this->addColumn($il, 'dedupe_hash', 'CHAR(64) NULL');
+        $this->addColumn($o, 'conditions', 'TEXT NULL');
+        $this->addColumn($o, 'custom_headers', 'TEXT NULL');
+        $this->addColumn($d, 'headers', 'TEXT NULL');
+    }
+
+    private function addColumn($table, $column, $definition) {
+        try {
+            if (!in_array($column, $this->db->getFieldNames($table), true)) {
+                $this->db->query("ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+            }
+        } catch (\Throwable $e) { /* column may race; ignore */ }
     }
 
     public function uninstall() {
@@ -139,13 +156,15 @@ class Store {
         $this->db->table($this->incomingTable())->where('id', (int) $id)->delete();
     }
 
-    public function logIncoming($endpointId, $payload, $result, $createdId, $ip) {
+    public function logIncoming($endpointId, $payload, $result, $createdId, $ip, $headers = null, $dedupeHash = null) {
         $this->db->table($this->incomingLogTable())->insert(array(
             'endpoint_id' => $endpointId ? (int) $endpointId : null,
             'payload' => is_string($payload) ? substr($payload, 0, 60000) : json_encode($payload),
             'result' => substr((string) $result, 0, 255),
             'created_id' => $createdId ? (int) $createdId : null,
             'ip' => $ip,
+            'headers' => $headers ? substr(is_string($headers) ? $headers : json_encode($headers), 0, 8000) : null,
+            'dedupe_hash' => $dedupeHash,
             'created_at' => date('Y-m-d H:i:s'),
         ));
         if ($endpointId) {
@@ -159,6 +178,38 @@ class Store {
     public function recentIncomingLog($limit = 30) {
         $this->ensureInstalled();
         return $this->db->table($this->incomingLogTable())->orderBy('id', 'DESC')->get($limit)->getResult();
+    }
+
+
+    public function getIncoming($id) {
+        $this->ensureInstalled();
+        return $this->db->table($this->incomingTable())->where('id', (int) $id)->get(1)->getRow();
+    }
+
+    /** Save visual-builder mapping (and optionally the action) for an endpoint. */
+    public function updateIncomingMapping($id, $mappingJson, $action = null) {
+        $data = array('mapping' => $mappingJson);
+        if ($action !== null) {
+            $data['action'] = $action;
+        }
+        $this->db->table($this->incomingTable())->where('id', (int) $id)->update($data);
+    }
+
+    /** Recent payloads received by one endpoint (newest first). */
+    public function incomingLogFor($endpointId, $limit = 10) {
+        $this->ensureInstalled();
+        return $this->db->table($this->incomingLogTable())
+            ->where('endpoint_id', (int) $endpointId)
+            ->orderBy('id', 'DESC')->get($limit)->getResult();
+    }
+
+    /** Newest payload for an endpoint after a log id (capture-mode polling). */
+    public function latestIncomingAfter($endpointId, $afterLogId) {
+        $this->ensureInstalled();
+        return $this->db->table($this->incomingLogTable())
+            ->where('endpoint_id', (int) $endpointId)
+            ->where('id >', (int) $afterLogId)
+            ->orderBy('id', 'DESC')->get(1)->getRow();
     }
 
     // ---- outgoing -------------------------------------------------------
@@ -240,5 +291,93 @@ class Store {
     public function recentDeliveries($limit = 30) {
         $this->ensureInstalled();
         return $this->db->table($this->deliveriesTable())->orderBy('id', 'DESC')->get($limit)->getResult();
+    }
+
+    // ---- advanced: stats / search / replay ------------------------------
+
+    public function isDuplicate($endpointId, $dedupeHash) {
+        if (!$dedupeHash) { return false; }
+        $this->ensureInstalled();
+        return (bool) $this->db->table($this->incomingLogTable())
+            ->where('endpoint_id', (int) $endpointId)
+            ->where('dedupe_hash', $dedupeHash)
+            ->where('result NOT LIKE', 'Duplicate%')
+            ->get(1)->getRow();
+    }
+
+    public function updateIncomingAdvanced($id, $conditionsJson, $dedupePath) {
+        $this->db->table($this->incomingTable())->where('id', (int) $id)->update(array(
+            'conditions' => $conditionsJson, 'dedupe_path' => $dedupePath ?: null));
+    }
+
+    public function updateOutgoingAdvanced($id, $conditionsJson, $customHeadersJson) {
+        $this->db->table($this->outgoingTable())->where('id', (int) $id)->update(array(
+            'conditions' => $conditionsJson, 'custom_headers' => $customHeadersJson));
+    }
+
+    public function getDelivery($id) {
+        $this->ensureInstalled();
+        return $this->db->table($this->deliveriesTable())->where('id', (int) $id)->get(1)->getRow();
+    }
+
+    public function getIncomingLog($id) {
+        $this->ensureInstalled();
+        return $this->db->table($this->incomingLogTable())->where('id', (int) $id)->get(1)->getRow();
+    }
+
+    public function searchIncomingLog($q = '', $endpointId = 0, $limit = 50) {
+        $this->ensureInstalled();
+        $b = $this->db->table($this->incomingLogTable());
+        if ($endpointId) { $b->where('endpoint_id', (int) $endpointId); }
+        if ($q !== '') { $b->groupStart()->like('payload', $q)->orLike('result', $q)->groupEnd(); }
+        return $b->orderBy('id', 'DESC')->get($limit)->getResult();
+    }
+
+    public function searchDeliveries($q = '', $status = '', $event = '', $limit = 50) {
+        $this->ensureInstalled();
+        $b = $this->db->table($this->deliveriesTable());
+        if ($status !== '') { $b->where('status', $status); }
+        if ($event !== '') { $b->where('event', $event); }
+        if ($q !== '') { $b->groupStart()->like('payload', $q)->orLike('event', $q)->orLike('response_body', $q)->groupEnd(); }
+        return $b->orderBy('id', 'DESC')->get($limit)->getResult();
+    }
+
+    private function countSince($table, $days, $extra = array()) {
+        $b = $this->db->table($table)->where('created_at >=', date('Y-m-d 00:00:00', strtotime("-$days days")));
+        foreach ($extra as $k => $v) { $b->where($k, $v); }
+        return (int) $b->countAllResults();
+    }
+
+    /** Dashboard stats: totals, 14-day series, success rate, top events. */
+    public function stats() {
+        $this->ensureInstalled();
+        $il = $this->incomingLogTable(); $d = $this->deliveriesTable();
+        $series = array();
+        for ($i = 13; $i >= 0; $i--) {
+            $day = date('Y-m-d', strtotime("-$i days"));
+            $series[] = array(
+                'day' => $day, 'label' => date('d M', strtotime($day)),
+                'received' => (int) $this->db->table($il)->where('DATE(created_at)', $day)->countAllResults(),
+                'sent' => (int) $this->db->table($d)->where('DATE(created_at)', $day)->where('status', 'delivered')->countAllResults(),
+                'failed' => (int) $this->db->table($d)->where('DATE(created_at)', $day)->where('status', 'failed')->countAllResults(),
+            );
+        }
+        $delivered = (int) $this->db->table($d)->where('status', 'delivered')->countAllResults();
+        $failed = (int) $this->db->table($d)->where('status', 'failed')->countAllResults();
+        $topEvents = $this->db->table($d)->select('event, COUNT(*) AS total')
+            ->groupBy('event')->orderBy('total', 'DESC')->get(6)->getResult();
+        return array(
+            'received_today' => $this->countSince($il, 0),
+            'received_7d' => $this->countSince($il, 6),
+            'received_total' => (int) $this->db->table($il)->countAllResults(),
+            'sent_today' => $this->countSince($d, 0, array('status' => 'delivered')),
+            'failed_total' => $failed,
+            'retrying' => (int) $this->db->table($d)->where('status', 'retrying')->countAllResults(),
+            'delivered_total' => $delivered,
+            'success_rate' => ($delivered + $failed) ? round($delivered * 100 / ($delivered + $failed)) : 100,
+            'endpoints' => (int) $this->db->table($this->incomingTable())->countAllResults(),
+            'subscriptions' => (int) $this->db->table($this->outgoingTable())->countAllResults(),
+            'series' => $series, 'top_events' => $topEvents,
+        );
     }
 }

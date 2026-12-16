@@ -116,11 +116,11 @@ class Logic {
     public static function mapPayload(array $payload, array $mapping, array $allowedFields) {
         $out = array();
         if ($mapping) {
-            foreach ($mapping as $target => $path) {
+            foreach ($mapping as $target => $spec) {
                 if (!in_array($target, $allowedFields, true)) {
                     continue;
                 }
-                $value = self::dig($payload, $path);
+                $value = self::applyTransform($payload, $spec);
                 if ($value !== null && $value !== '') {
                     $out[$target] = is_string($value) ? trim($value) : $value;
                 }
@@ -198,5 +198,196 @@ class Logic {
             return false;
         }
         return true;
+    }
+
+    /** Flatten a decoded payload into mappable leaf fields for the visual builder.
+     *  Returns list of {path, type, sample}. Nested objects use dot paths;
+     *  arrays of scalars use path.0 etc. Depth/size capped for safety. */
+    public static function flattenPayload($payload, $prefix = '', $depth = 0) {
+        $out = array();
+        if (!is_array($payload) || $depth > 6) {
+            return $out;
+        }
+        foreach ($payload as $key => $value) {
+            $path = $prefix === '' ? (string) $key : $prefix . '.' . $key;
+            if (is_array($value) && $value) {
+                $out = array_merge($out, self::flattenPayload($value, $path, $depth + 1));
+            } else {
+                $type = is_array($value) ? 'array' : (is_bool($value) ? 'boolean' : (is_int($value) || is_float($value) ? 'number' : ($value === null ? 'null' : 'string')));
+                $sample = is_scalar($value) ? mb_substr((string) $value, 0, 80) : ($value === null ? 'null' : '[]');
+                $out[] = array('path' => $path, 'type' => $type, 'sample' => $sample);
+            }
+            if (count($out) >= 200) { break; }
+        }
+        return array_slice($out, 0, 200);
+    }
+
+    /** Target CRM fields for an incoming action: field => human label. */
+    public static function targetFields($action) {
+        $labels = array(
+            'company_name' => 'Company name', 'address' => 'Address', 'city' => 'City',
+            'state' => 'State', 'zip' => 'ZIP / Postcode', 'country' => 'Country',
+            'website' => 'Website', 'phone' => 'Phone', 'currency' => 'Currency',
+            'vat_number' => 'VAT number', 'gst_number' => 'GST number',
+            'lead_status_id' => 'Lead status ID', 'lead_source_id' => 'Lead source ID',
+            'owner_id' => 'Owner ID', 'title' => 'Title', 'description' => 'Description',
+            'project_id' => 'Project ID', 'assigned_to' => 'Assigned to (user ID)',
+            'deadline' => 'Deadline', 'start_date' => 'Start date',
+            'status_id' => 'Status ID', 'priority_id' => 'Priority ID',
+            'points' => 'Points', 'labels' => 'Labels', 'milestone_id' => 'Milestone ID',
+            'client_id' => 'Client ID', 'ticket_type_id' => 'Ticket type ID', 'status' => 'Status',
+        );
+        $actions = self::incomingActions();
+        if (!isset($actions[$action]) || !$actions[$action]) {
+            return array();
+        }
+        $out = array();
+        foreach ($actions[$action]['fields'] as $field) {
+            $out[$field] = isset($labels[$field]) ? $labels[$field] : $field;
+        }
+        return $out;
+    }
+
+    /** Keep only valid {target: payload.path} pairs from the visual builder. */
+    public static function sanitizeMapping($mapping, $action) {
+        $allowed = array_keys(self::targetFields($action));
+        $out = array();
+        if (!is_array($mapping)) {
+            return $out;
+        }
+        foreach ($mapping as $target => $spec) {
+            if (!in_array($target, $allowed, true)) { continue; }
+            if (is_array($spec)) {
+                $clean = array();
+                $path = isset($spec['path']) ? trim((string) $spec['path']) : '';
+                if ($path !== '' && strlen($path) <= 200 && preg_match('/^[A-Za-z0-9_\-\.]+$/', $path)) {
+                    $clean['path'] = $path;
+                }
+                if (isset($spec['default']) && (string) $spec['default'] !== '') {
+                    $clean['default'] = mb_substr((string) $spec['default'], 0, 500);
+                }
+                if (!empty($spec['concat']) && is_array($spec['concat'])) {
+                    $parts = array();
+                    foreach ($spec['concat'] as $cp) {
+                        $cp = trim((string) $cp);
+                        if ($cp !== '' && preg_match('/^[A-Za-z0-9_\-\.]+$/', $cp)) { $parts[] = $cp; }
+                    }
+                    if ($parts) {
+                        $clean['concat'] = array_slice($parts, 0, 6);
+                        $clean['separator'] = isset($spec['separator']) ? mb_substr((string) $spec['separator'], 0, 10) : ' ';
+                    }
+                }
+                if ($clean) { $out[$target] = $clean; }
+                continue;
+            }
+            $path = trim((string) $spec);
+            if ($path !== '' && strlen($path) <= 200
+                && preg_match('/^[A-Za-z0-9_\-\.]+$/', $path)) {
+                $out[$target] = $path;
+            }
+        }
+        return $out;
+    }
+
+    /** Example incoming payload so mapping can be built before real data arrives. */
+    public static function sampleIncomingPayload() {
+        return array(
+            'name' => 'Acme Ltd',
+            'company_name' => 'Acme Ltd',
+            'contact' => array('email' => 'hello@acme.example', 'phone' => '+8801700000000'),
+            'phone' => '+8801700000000',
+            'website' => 'https://acme.example',
+            'address' => '12 Example Road', 'city' => 'Dhaka', 'country' => 'Bangladesh',
+            'title' => 'New enquiry from website',
+            'message' => 'We need a quote for your service.',
+            'source' => 'website-form',
+        );
+    }
+
+    /** Example outgoing payload for a given event (visual preview). */
+    public static function sampleOutgoingPayload($event) {
+        $entity = explode('.', (string) $event)[0];
+        $data = array('id' => 123, 'title' => 'Example ' . $entity,
+            'company_name' => 'Acme Ltd', 'status' => 'new',
+            'created_at' => date('Y-m-d H:i:s'));
+        if ($entity === 'payment') {
+            $data = array('id' => 123, 'invoice_id' => 45, 'amount' => '500.00',
+                'payment_date' => date('Y-m-d'), 'payment_method_id' => 1);
+        }
+        return self::payload($event, 123, $data);
+    }
+
+    /** Apply one mapping spec: "path" or {path, default, concat[], separator}. */
+    public static function applyTransform(array $payload, $spec) {
+        if (!is_array($spec)) {
+            return self::dig($payload, (string) $spec);
+        }
+        if (!empty($spec['concat']) && is_array($spec['concat'])) {
+            $parts = array();
+            foreach ($spec['concat'] as $path) {
+                $v = self::dig($payload, $path);
+                if ($v !== null && $v !== '') { $parts[] = (string) $v; }
+            }
+            if ($parts) {
+                return implode(isset($spec['separator']) ? (string) $spec['separator'] : ' ', $parts);
+            }
+        }
+        $value = !empty($spec['path']) ? self::dig($payload, $spec['path']) : null;
+        if (($value === null || $value === '') && isset($spec['default'])) {
+            return $spec['default'];
+        }
+        return $value;
+    }
+
+    /** Conditions: list of {path, op, value}; ALL must pass. Ops:
+     *  equals, not_equals, contains, exists, not_exists, gt, lt. */
+    public static function evaluateConditions(array $payload, $conditions) {
+        if (!is_array($conditions) || !$conditions) {
+            return true;
+        }
+        foreach ($conditions as $c) {
+            if (!is_array($c) || empty($c['path'])) { continue; }
+            $actual = self::dig($payload, $c['path']);
+            $op = isset($c['op']) ? $c['op'] : 'equals';
+            $expected = isset($c['value']) ? (string) $c['value'] : '';
+            switch ($op) {
+                case 'exists': $ok = $actual !== null && $actual !== ''; break;
+                case 'not_exists': $ok = $actual === null || $actual === ''; break;
+                case 'not_equals': $ok = (string) $actual !== $expected; break;
+                case 'contains': $ok = $actual !== null && stripos((string) $actual, $expected) !== false; break;
+                case 'gt': $ok = is_numeric($actual) && is_numeric($expected) && $actual > $expected; break;
+                case 'lt': $ok = is_numeric($actual) && is_numeric($expected) && $actual < $expected; break;
+                default: $ok = (string) $actual === $expected;
+            }
+            if (!$ok) { return false; }
+        }
+        return true;
+    }
+
+    public static function sanitizeConditions($conditions) {
+        $ops = array('equals', 'not_equals', 'contains', 'exists', 'not_exists', 'gt', 'lt');
+        $out = array();
+        if (!is_array($conditions)) { return $out; }
+        foreach ($conditions as $c) {
+            if (!is_array($c)) { continue; }
+            $path = isset($c['path']) ? trim((string) $c['path']) : '';
+            $op = isset($c['op']) && in_array($c['op'], $ops, true) ? $c['op'] : 'equals';
+            if ($path !== '' && preg_match('/^[A-Za-z0-9_\-\.]+$/', $path)) {
+                $out[] = array('path' => $path, 'op' => $op,
+                    'value' => isset($c['value']) ? mb_substr((string) $c['value'], 0, 500) : '');
+            }
+            if (count($out) >= 10) { break; }
+        }
+        return $out;
+    }
+
+    /** Duplicate-detection fingerprint from a payload path (or whole payload). */
+    public static function dedupeHash(array $payload, $path) {
+        if ($path) {
+            $v = self::dig($payload, $path);
+            if ($v === null || $v === '') { return null; }
+            return hash('sha256', (string) $v);
+        }
+        return hash('sha256', json_encode($payload));
     }
 }
