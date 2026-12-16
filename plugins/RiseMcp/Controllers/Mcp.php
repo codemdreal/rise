@@ -17,6 +17,9 @@ use RiseMcp\Libraries\Store;
 class Mcp extends Controller {
 
     public function index() {
+        // Model ci_save() activity logging needs general/date_time helpers,
+        // which App_Controller normally loads; this controller bypasses it.
+        helper(array('general', 'date_time'));
         $store = new Store();
         $store->ensureInstalled();
         $base = rtrim(base_url(), '/');
