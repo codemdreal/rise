@@ -40,9 +40,16 @@ class Apply_leave extends Security_Controller {
             if(!$this->login_user->is_admin)
                 $pending=array_values(array_filter($pending,function($r){return (int)$r->applicant_id!==(int)$this->login_user->id;}));
         }
+        foreach($pending as $r){
+            $u=$db->table($p.'users')->select('role_id')->where('id',$r->applicant_id)->get()->getRow();
+            $r->balance=$this->store->balance($r->applicant_id,$u?$u->role_id:null,$r->start_date);
+            $r->allowance_warning=$this->store->checkAllowance($r->applicant_id,$u?$u->role_id:null,$r->leave_type_id,(float)$r->total_days,$r->start_date,$r->id);
+        }
         return $this->template->rander('ApplyLeave\Views\index',array(
             'types'=>$types,'mine'=>$mine,'pending'=>$pending,'is_approver'=>$this->isApprover(),
             'require_reject'=>$this->store->requireRejectMessage(),
+            'balance'=>$this->store->balance($this->login_user->id,$this->login_user->role_id??null),
+            'type_allowance'=>$this->store->typeAllowance(),
             'message'=>session()->getFlashdata('apply_leave_message'),'login_user'=>$this->login_user));
     }
     public function apply(){
@@ -55,6 +62,11 @@ class Apply_leave extends Security_Controller {
             session()->setFlashdata('apply_leave_message','Please choose a leave type, valid dates and a reason.');
             return redirect()->to(get_uri('leave_apply'));
         }
+        $warn=$this->store->checkAllowance($this->login_user->id,$this->login_user->role_id??null,$typeId,$days,$start);
+        if($warn&&$this->store->mode()==='block'){
+            session()->setFlashdata('apply_leave_message',$warn);
+            return redirect()->to(get_uri('leave_apply'));
+        }
         $db=db_connect('default'); $p=$db->getPrefix();
         $db->table($p.'leave_applications')->insert(array(
             'leave_type_id'=>$typeId,'start_date'=>$start,'end_date'=>$end,
@@ -63,7 +75,7 @@ class Apply_leave extends Security_Controller {
             'created_by'=>0,'checked_at'=>null,'checked_by'=>0,'files'=>serialize(array()),'deleted'=>0));
         $id=$db->insertID();
         if(function_exists('log_notification')) log_notification("leave_application_submitted",array("leave_id"=>$id));
-        session()->setFlashdata('apply_leave_message','Leave application submitted. Your approver has been notified.');
+        session()->setFlashdata('apply_leave_message','Leave application submitted. Your approver has been notified.'.($warn?' Warning: '.$warn:''));
         return redirect()->to(get_uri('leave_apply'));
     }
     public function decide(){
@@ -77,13 +89,22 @@ class Apply_leave extends Security_Controller {
             session()->setFlashdata('apply_leave_message',$err?:'You cannot decide this application.');
             return redirect()->to(get_uri('leave_apply'));
         }
+        $warn='';
+        if($status==='approved'){
+            $u=$db->table($p.'users')->select('role_id')->where('id',$app->applicant_id)->get()->getRow();
+            $warn=$this->store->checkAllowance($app->applicant_id,$u?$u->role_id:null,$app->leave_type_id,(float)$app->total_days,$app->start_date,$app->id);
+            if($warn&&$this->store->mode()==='block'){
+                session()->setFlashdata('apply_leave_message',$warn.' Approval blocked by allowance settings.');
+                return redirect()->to(get_uri('leave_apply'));
+            }
+        }
         $data=array('status'=>$status,'checked_by'=>$this->login_user->id,'checked_at'=>get_current_utc_time());
         if($status==='rejected')$data['rejection_reason']=clean_data($message);
         else $data['approval_message']=clean_data($message);
         $db->table($p.'leave_applications')->where('id',$id)->update($data);
         if(function_exists('log_notification'))
             log_notification($status==='approved'?"leave_approved":"leave_rejected",array("leave_id"=>$id,"to_user_id"=>$app->applicant_id));
-        session()->setFlashdata('apply_leave_message','Application '.$status.'. The applicant has been notified.');
+        session()->setFlashdata('apply_leave_message','Application '.$status.'. The applicant has been notified.'.($warn?' Warning: '.$warn:''));
         return redirect()->to(get_uri('leave_apply'));
     }
     public function cancel(){

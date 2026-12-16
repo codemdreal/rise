@@ -5,6 +5,14 @@
   <p style="color:#667085;margin-bottom:18px">Apply for leave, track your applications<?php if($is_approver): ?>, and approve or reject applications with a message<?php endif; ?>.</p>
   <?php if(!empty($message)): ?><div style="background:#ecfdf3;border:1px solid #abefc6;color:#067647;border-radius:8px;padding:12px 16px;margin-bottom:16px"><?php echo $esc($message); ?></div><?php endif; ?>
 
+  <?php if(isset($balance)): ?>
+  <div style="background:#fff;border:1px solid #eaecf0;border-radius:12px;padding:16px 20px;margin-bottom:18px;display:flex;gap:28px;flex-wrap:wrap">
+    <div><div style="color:#667085;font-size:13px">Allowance (this <?php echo $esc($balance['period']); ?>)</div><strong style="font-size:20px"><?php echo $balance['allowance']===null?'No limit':$esc(rtrim(rtrim((string)$balance['allowance'],'0'),'.')).' day(s)'; ?></strong></div>
+    <div><div style="color:#667085;font-size:13px">Used (approved)</div><strong style="font-size:20px"><?php echo $esc(rtrim(rtrim((string)$balance['used'],'0'),'.')); ?></strong></div>
+    <div><div style="color:#667085;font-size:13px">Pending</div><strong style="font-size:20px"><?php echo $esc(rtrim(rtrim((string)$balance['pending'],'0'),'.')); ?></strong></div>
+    <div><div style="color:#667085;font-size:13px">Remaining</div><strong style="font-size:20px;color:#067647"><?php echo $balance['remaining']===null?'—':$esc(rtrim(rtrim((string)$balance['remaining'],'0'),'.')); ?></strong></div>
+  </div>
+  <?php endif; ?>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;align-items:start">
     <div style="background:#fff;border:1px solid #eaecf0;border-radius:12px;padding:20px">
       <h5 style="font-weight:700;margin-top:0">New application</h5>
