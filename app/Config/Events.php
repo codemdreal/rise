@@ -57,7 +57,12 @@ Events::on('pre_system', static function (): void {
     //load php hooks library
     require_once(APPPATH . "ThirdParty/PHP-Hooks/php-hooks.php");
 
-    helper('plugin');
+    //general/date_time are normally loaded by App_Controller only; plugin
+    //API/MCP/webhook controllers extend the bare CI Controller, and model
+    //ci_save() activity logging calls get_current_utc_time() (date_time)
+    //and get_array_value()/get_setting() (general). Without this, creates
+    //via those endpoints insert the row then 500 on the activity log.
+    helper(array('plugin', 'general', 'date_time'));
 
     define('PLUGINPATH', ROOTPATH . 'plugins/'); //define plugin path
     define('PLUGIN_URL_PATH', 'plugins/'); //define plugin path
