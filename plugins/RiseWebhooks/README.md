@@ -91,3 +91,8 @@ created:{key:[ids]}}` plus legacy `action`/`id` for single-step.
 - Outgoing nodes: CRM Event trigger → Condition → Transform (reshape payload) → HTTP Request node(s) with auth; each HTTP node is a logged, retried delivery. Legacy subscriptions without a flow keep working.
 - **Incoming authorization** (in the trigger node): secret URL only, Bearer token, Basic auth, API key (custom header), HMAC signature (custom header, sha256/sha512/sha1), plus IP allowlist (exact/CIDR). Credentials hashed at rest (HMAC secret stored for verification), rotate + test auth in UI.
 - Existing pipelines convert automatically to a chained flow; data stays compatible.
+
+## v3.1.0 — Node drag fix + Facebook/Meta webhooks
+
+- Flow builder: dragging a node now moves it (click vs drag threshold; the config drawer opens on click only, not on drag start).
+- **Facebook/Meta incoming auth** (trigger node → Authorization → "Facebook / Meta webhook"): per-endpoint verify token (hashed at rest, auto-generated or your own, rotate shows a new one once) + Meta app secret. GET verification handshake (`hub.mode`/`hub.verify_token`/`hub.challenge`) echoes the challenge; POSTs are verified via `X-Hub-Signature-256` (sha1 `X-Hub-Signature` fallback) and acked with HTTP 200. `entry[]` payloads run the flow once per entry, merged over the top level (`object`, `_meta.entry_id`), so mapping paths like `messaging.0.message.text` or `changes.0.value.leadgen_id` work.
