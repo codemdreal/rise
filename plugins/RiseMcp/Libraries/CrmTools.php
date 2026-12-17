@@ -652,7 +652,7 @@ class CrmTools {
 
         $code = function_exists('make_random_string') ? make_random_string(40, true) : bin2hex(random_bytes(20));
         $verification = new \App\Models\Verification_model();
-        $verification->ci_save(array(
+        $verificationData = array(
             'type' => 'invitation',
             'code' => $code,
             'params' => serialize(array(
@@ -661,7 +661,8 @@ class CrmTools {
                 'expire_time' => time() + (24 * 60 * 60),
                 'role_id' => $roleId,
             )),
-        ));
+        );
+        $verification->ci_save($verificationData);
 
         $sent = false;
         try {
@@ -776,7 +777,8 @@ class CrmTools {
         }
         $this->staffRow($id);
         $users = new \App\Models\Users_model();
-        $users->ci_save(array('status' => 'inactive', 'disable_login' => 1), $id);
+        $deactivateData = array('status' => 'inactive', 'disable_login' => 1);
+        $users->ci_save($deactivateData, $id);
         return $this->cleanRow($this->staffRow($id));
     }
 
