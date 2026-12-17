@@ -6,8 +6,10 @@ namespace RiseMcp\Libraries;
  * MCP tool definitions + execution against the Rise CRM database.
  * Reads use the query builder (prefixed tables); writes go through the
  * app's own models (ci_save) where one exists, so model hooks/activity
- * logging fire as they do in the UI. No delete tools: deletes in Rise
- * cascade through UI logic, so they stay a human action.
+ * logging fire as they do in the UI. The only delete tool is
+ * team_member_delete (confirm=true, soft delete via Users_model,
+ * same as the UI); other deletes cascade through UI logic and stay
+ * a human action.
  */
 class CrmTools {
 
@@ -80,9 +82,51 @@ class CrmTools {
             'lines' => array('type' => 'integer', 'description' => 'Lines to return (default 200, max 500)'),
             'search' => array('type' => 'string', 'description' => 'Only lines containing this text'),
         ), false);
-        $tools[] = $this->tool('team_members_list', 'List staff team members (id, name, email, job title, is_admin).', array(
+        $tools[] = $this->tool('team_members_list', 'List staff team members (id, name, email, job title, is_admin, role_id, status). Optional search text and status filter (active/inactive).', array(
+            'search' => array('type' => 'string'),
+            'status' => array('type' => 'string', 'description' => 'active or inactive'),
             'limit' => array('type' => 'integer'), 'offset' => array('type' => 'integer'),
         ), false);
+        $tools[] = $this->tool('team_member_get', 'Get one staff team member by id (never includes password).', array(
+            'id' => array('type' => 'integer'),
+        ), false, array('id'));
+        $tools[] = $this->tool('roles_list', 'List assignable team member roles (id, title). Use role_id from here, or role="admin" for a full admin, in team_member_create/invite/update.', array(), false);
+        $memberProps = array(
+            'first_name' => array('type' => 'string'),
+            'last_name' => array('type' => 'string'),
+            'email' => array('type' => 'string'),
+            'job_title' => array('type' => 'string'),
+            'role' => array('type' => 'string', 'description' => '"admin" for full admin, a role title from roles_list, or a numeric role id as string'),
+            'role_id' => array('type' => 'integer', 'description' => 'Role id from roles_list (alternative to role)'),
+            'phone' => array('type' => 'string'),
+            'address' => array('type' => 'string'),
+            'gender' => array('type' => 'string', 'description' => 'male, female or other'),
+            'salary' => array('type' => 'number'),
+            'salary_term' => array('type' => 'string'),
+            'date_of_hire' => array('type' => 'string', 'description' => 'YYYY-MM-DD'),
+        );
+        $createProps = $memberProps;
+        $createProps['password'] = array('type' => 'string', 'description' => 'Optional initial password (hashed, never returned). Omit to create without a password; member can use forgot-password or an invitation instead.');
+        $createProps['send_login_details'] = array('type' => 'boolean', 'description' => 'Email the login details to the member (only works when password is given)');
+        $tools[] = $this->tool('team_member_create', 'Create a staff team member directly (like Team members > Add team member in the UI).', $createProps, true, array('first_name', 'last_name', 'email', 'job_title'));
+        $tools[] = $this->tool('team_member_invite', 'Invite a team member by email (like Team members > Invite): sends a 24-hour signup invitation link with the chosen role. The member sets their own name/password on signup.', array(
+            'email' => array('type' => 'string'),
+            'role' => array('type' => 'string', 'description' => 'Role title from roles_list or numeric role id as string (admin invitations are not supported, matching the UI)'),
+            'role_id' => array('type' => 'integer'),
+        ), true, array('email'));
+        $updateProps = array_merge(array('id' => array('type' => 'integer')), $memberProps);
+        $updateProps['status'] = array('type' => 'string', 'description' => 'active or inactive');
+        $updateProps['disable_login'] = array('type' => 'boolean');
+        $updateProps['password'] = array('type' => 'string', 'description' => 'Optional new password (hashed, never returned)');
+        $tools[] = $this->tool('team_member_update', 'Update a staff team member by id (only given fields change; cannot change your own role/status).', $updateProps, true, array('id'));
+        $tools[] = $this->tool('team_member_deactivate', 'Deactivate a team member (status=inactive, login disabled). Requires confirm=true. Cannot deactivate yourself.', array(
+            'id' => array('type' => 'integer'),
+            'confirm' => array('type' => 'boolean', 'description' => 'Must be true'),
+        ), true, array('id', 'confirm'));
+        $tools[] = $this->tool('team_member_delete', 'Delete a team member (soft delete, same as UI delete). Requires confirm=true. Cannot delete yourself. Prefer team_member_deactivate to keep history.', array(
+            'id' => array('type' => 'integer'),
+            'confirm' => array('type' => 'boolean', 'description' => 'Must be true'),
+        ), true, array('id', 'confirm'));
 
         foreach ($this->entities() as $name => $cfg) {
             $singular = rtrim($name, 's');
@@ -151,6 +195,27 @@ class CrmTools {
         }
         if ($name === 'team_members_list') {
             return $this->teamMembers($args);
+        }
+        if ($name === 'team_member_get') {
+            return $this->teamMemberGet($args);
+        }
+        if ($name === 'roles_list') {
+            return $this->rolesList();
+        }
+        if ($name === 'team_member_create') {
+            return $this->teamMemberCreate($args, $user);
+        }
+        if ($name === 'team_member_invite') {
+            return $this->teamMemberInvite($args, $user);
+        }
+        if ($name === 'team_member_update') {
+            return $this->teamMemberUpdate($args, $user);
+        }
+        if ($name === 'team_member_deactivate') {
+            return $this->teamMemberDeactivate($args, $user);
+        }
+        if ($name === 'team_member_delete') {
+            return $this->teamMemberDelete($args, $user);
         }
         if ($name === 'ticket_reply') {
             return $this->ticketReply($args, $user);
@@ -248,11 +313,334 @@ class CrmTools {
 
     private function teamMembers(array $args) {
         list($limit, $offset) = $this->page($args);
-        $rows = $this->db->table($this->table('users'))
-            ->select('id, first_name, last_name, email, job_title, is_admin, status')
-            ->where('user_type', 'staff')->where('deleted', 0)
-            ->orderBy('id')->get($limit, $offset)->getResult();
-        return array('team_members' => array_map(array($this, 'cleanRow'), $rows));
+        $q = $this->db->table($this->table('users'))
+            ->select('id, first_name, last_name, email, job_title, is_admin, role_id, status, disable_login, phone, created_at')
+            ->where('user_type', 'staff')->where('deleted', 0);
+        if (!empty($args['status']) && in_array($args['status'], array('active', 'inactive'), true)) {
+            $q->where('status', $args['status']);
+        }
+        if (!empty($args['search'])) {
+            $q->groupStart()
+                ->like('first_name', (string) $args['search'])
+                ->orLike('last_name', (string) $args['search'])
+                ->orLike('email', (string) $args['search'])
+                ->orLike('job_title', (string) $args['search'])
+                ->groupEnd();
+        }
+        $rows = $q->orderBy('id')->get($limit, $offset)->getResult();
+        return array('team_members' => array_map(array($this, 'cleanRow'), $rows), 'limit' => $limit, 'offset' => $offset);
+    }
+
+    private function staffRow($id) {
+        $row = $this->db->table($this->table('users'))
+            ->select('id, first_name, last_name, email, job_title, is_admin, role_id, status, disable_login, phone, address, gender, created_at')
+            ->where('id', (int) $id)->where('user_type', 'staff')->where('deleted', 0)
+            ->get(1)->getRow();
+        if (!$row) {
+            throw new \RuntimeException('Team member #' . (int) $id . ' not found');
+        }
+        return $row;
+    }
+
+    private function teamMemberGet(array $args) {
+        $id = isset($args['id']) ? (int) $args['id'] : 0;
+        if (!$id) {
+            throw new \InvalidArgumentException('id is required');
+        }
+        return $this->cleanRow($this->staffRow($id));
+    }
+
+    private function rolesList() {
+        $rows = $this->db->table($this->table('roles'))
+            ->select('id, title')->where('deleted', 0)->orderBy('id')->get()->getResult();
+        return array('roles' => array_map(array($this, 'cleanRow'), $rows));
+    }
+
+    /** Resolve role/role_id args to [is_admin, role_id]; $allowAdmin=false for invitations (UI parity). */
+    private function resolveRole(array $args, $allowAdmin = true) {
+        if (isset($args['role_id']) && $args['role_id'] !== '' && $args['role_id'] !== null) {
+            $roleId = (int) $args['role_id'];
+            if ($roleId === 0) {
+                return array(0, 0);
+            }
+            $role = $this->db->table($this->table('roles'))->where('id', $roleId)->where('deleted', 0)->get(1)->getRow();
+            if (!$role) {
+                throw new \InvalidArgumentException('Role #' . $roleId . ' not found; use roles_list');
+            }
+            return array(0, $roleId);
+        }
+        if (isset($args['role']) && $args['role'] !== '' && $args['role'] !== null) {
+            $role = trim((string) $args['role']);
+            if (strtolower($role) === 'admin') {
+                if (!$allowAdmin) {
+                    throw new \InvalidArgumentException('Admin invitations are not supported; create the member with team_member_create role="admin" instead');
+                }
+                return array(1, 0);
+            }
+            if (is_numeric($role)) {
+                return $this->resolveRole(array('role_id' => (int) $role), $allowAdmin);
+            }
+            $row = $this->db->table($this->table('roles'))->where('deleted', 0)
+                ->where('LOWER(title)', strtolower($role))->get(1)->getRow();
+            if (!$row) {
+                throw new \InvalidArgumentException('Role "' . $role . '" not found; use roles_list');
+            }
+            return array(0, (int) $row->id);
+        }
+        return null; // no role given
+    }
+
+    private function validEmailArg(array $args) {
+        $email = isset($args['email']) ? trim((string) $args['email']) : '';
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
+            throw new \InvalidArgumentException('A valid email (max 100 chars) is required');
+        }
+        return $email;
+    }
+
+    private function teamMemberCreate(array $args, $user) {
+        foreach (array('first_name', 'last_name', 'job_title') as $req) {
+            if (!isset($args[$req]) || trim((string) $args[$req]) === '') {
+                throw new \InvalidArgumentException($req . ' is required');
+            }
+        }
+        $email = $this->validEmailArg($args);
+        $users = new \App\Models\Users_model();
+        if ($users->is_email_exists($email)) {
+            throw new \InvalidArgumentException('Duplicate email: a user with this email already exists');
+        }
+        $role = $this->resolveRole($args, true);
+        list($isAdmin, $roleId) = $role === null ? array(0, 0) : $role;
+
+        $data = array(
+            'email' => $email,
+            'first_name' => trim((string) $args['first_name']),
+            'last_name' => trim((string) $args['last_name']),
+            'job_title' => trim((string) $args['job_title']),
+            'is_admin' => $isAdmin,
+            'role_id' => $roleId,
+            'user_type' => 'staff',
+            'status' => 'active',
+            'created_at' => function_exists('get_current_utc_time') ? get_current_utc_time() : date('Y-m-d H:i:s'),
+        );
+        foreach (array('phone', 'address') as $f) {
+            if (!empty($args[$f])) {
+                $data[$f] = trim((string) $args[$f]);
+            }
+        }
+        if (!empty($args['gender']) && in_array($args['gender'], array('male', 'female', 'other'), true)) {
+            $data['gender'] = $args['gender'];
+        }
+        $password = isset($args['password']) ? (string) $args['password'] : '';
+        if ($password !== '') {
+            $data['password'] = password_hash($password, PASSWORD_DEFAULT);
+        }
+        if (function_exists('clean_data')) {
+            $data = clean_data($data);
+            // clean_data may mangle the hash's special chars; restore it.
+            if ($password !== '') {
+                $data['password'] = password_hash($password, PASSWORD_DEFAULT);
+            }
+        }
+        $id = $users->ci_save($data);
+        if (!$id) {
+            throw new \RuntimeException('Failed to create team member');
+        }
+        $users->save_job_info(array(
+            'user_id' => (int) $id,
+            'salary' => isset($args['salary']) ? (float) $args['salary'] : 0,
+            'salary_term' => isset($args['salary_term']) ? (string) $args['salary_term'] : '',
+            'date_of_hire' => isset($args['date_of_hire']) ? (string) $args['date_of_hire'] : '',
+        ));
+
+        $loginDetailsSent = false;
+        if (!empty($args['send_login_details']) && $password !== '') {
+            $loginDetailsSent = $this->sendLoginDetails($id, $data, $password);
+        }
+        $out = $this->cleanRow($this->staffRow($id));
+        $out['login_details_email_sent'] = $loginDetailsSent;
+        return $out;
+    }
+
+    private function sendLoginDetails($userId, array $data, $password) {
+        try {
+            $templates = new \App\Models\Email_templates_model();
+            $template = $templates->get_final_template('login_info');
+            $parser = \Config\Services::parser();
+            $parserData = array(
+                'SIGNATURE' => $template->signature,
+                'USER_FIRST_NAME' => $data['first_name'],
+                'USER_LAST_NAME' => $data['last_name'],
+                'USER_LOGIN_EMAIL' => $data['email'],
+                'USER_LOGIN_PASSWORD' => $password,
+                'DASHBOARD_URL' => base_url(),
+                'LOGO_URL' => function_exists('get_logo_url') ? get_logo_url() : '',
+                'RECIPIENTS_EMAIL_ADDRESS' => $data['email'],
+            );
+            $message = $parser->setData($parserData)->renderString($template->message);
+            $subject = $parser->setData($parserData)->renderString($template->subject);
+            return (bool) send_app_mail($data['email'], $subject, $message, array('email_log' => array('context' => 'team_member', 'context_id' => (int) $userId, 'template_name' => 'login_info', 'hide_message' => true)));
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    private function teamMemberInvite(array $args, $user) {
+        $email = $this->validEmailArg($args);
+        $users = new \App\Models\Users_model();
+        if ($users->is_email_exists($email)) {
+            throw new \InvalidArgumentException('Duplicate email: a user with this email already exists');
+        }
+        $role = $this->resolveRole($args, false);
+        $roleId = $role === null ? 0 : $role[1];
+
+        $code = function_exists('make_random_string') ? make_random_string(40, true) : bin2hex(random_bytes(20));
+        $verification = new \App\Models\Verification_model();
+        $verification->ci_save(array(
+            'type' => 'invitation',
+            'code' => $code,
+            'params' => serialize(array(
+                'email' => $email,
+                'type' => 'staff',
+                'expire_time' => time() + (24 * 60 * 60),
+                'role_id' => $roleId,
+            )),
+        ));
+
+        $sent = false;
+        try {
+            $templates = new \App\Models\Email_templates_model();
+            $template = $templates->get_final_template('team_member_invitation');
+            $parser = \Config\Services::parser();
+            $parserData = array(
+                'INVITATION_SENT_BY' => trim($user->first_name . ' ' . $user->last_name),
+                'SIGNATURE' => $template->signature,
+                'SITE_URL' => function_exists('get_uri') ? get_uri() : base_url(),
+                'LOGO_URL' => function_exists('get_logo_url') ? get_logo_url() : '',
+                'INVITATION_URL' => (function_exists('get_uri') ? get_uri('signup/accept_invitation/' . $code) : base_url('signup/accept_invitation/' . $code)),
+            );
+            $message = $parser->setData($parserData)->renderString($template->message);
+            $subject = $parser->setData($parserData)->renderString($template->subject);
+            $sent = (bool) send_app_mail($email, $subject, $message, array('email_log' => array('context' => 'team_member_invitation', 'template_name' => 'team_member_invitation', 'hide_message' => true)));
+        } catch (\Throwable $e) {
+            $sent = false;
+        }
+        // Never return the invitation code/URL: it is a signup credential.
+        return array(
+            'invitation_email' => $email,
+            'role_id' => $roleId,
+            'invitation_email_sent' => $sent,
+            'expires_at' => date('Y-m-d H:i:s', time() + (24 * 60 * 60)),
+        );
+    }
+
+    private function teamMemberUpdate(array $args, $user) {
+        $id = isset($args['id']) ? (int) $args['id'] : 0;
+        if (!$id) {
+            throw new \InvalidArgumentException('id is required');
+        }
+        $existing = $this->staffRow($id);
+        $data = array();
+        foreach (array('first_name', 'last_name', 'job_title', 'phone', 'address') as $f) {
+            if (isset($args[$f]) && trim((string) $args[$f]) !== '') {
+                $data[$f] = trim((string) $args[$f]);
+            }
+        }
+        if (!empty($args['gender']) && in_array($args['gender'], array('male', 'female', 'other'), true)) {
+            $data['gender'] = $args['gender'];
+        }
+        if (isset($args['email']) && trim((string) $args['email']) !== '' && strtolower(trim((string) $args['email'])) !== strtolower($existing->email)) {
+            $email = $this->validEmailArg($args);
+            $users = new \App\Models\Users_model();
+            if ($users->is_email_exists($email)) {
+                throw new \InvalidArgumentException('Duplicate email: a user with this email already exists');
+            }
+            $data['email'] = $email;
+        }
+        $role = $this->resolveRole($args, true);
+        if ($role !== null) {
+            if ($id === (int) $user->id) {
+                throw new \InvalidArgumentException('You cannot change your own role');
+            }
+            $data['is_admin'] = $role[0];
+            $data['role_id'] = $role[1];
+        }
+        if (isset($args['status']) && $args['status'] !== '') {
+            if (!in_array($args['status'], array('active', 'inactive'), true)) {
+                throw new \InvalidArgumentException('status must be active or inactive');
+            }
+            if ($id === (int) $user->id && $args['status'] === 'inactive') {
+                throw new \InvalidArgumentException('You cannot deactivate yourself');
+            }
+            $data['status'] = $args['status'];
+        }
+        if (isset($args['disable_login'])) {
+            if ($id === (int) $user->id && !empty($args['disable_login'])) {
+                throw new \InvalidArgumentException('You cannot disable your own login');
+            }
+            $data['disable_login'] = !empty($args['disable_login']) ? 1 : 0;
+        }
+        $password = isset($args['password']) ? (string) $args['password'] : '';
+        if (function_exists('clean_data') && $data) {
+            $data = clean_data($data);
+        }
+        if ($password !== '') {
+            $data['password'] = password_hash($password, PASSWORD_DEFAULT);
+        }
+        $jobData = array();
+        foreach (array('salary', 'salary_term', 'date_of_hire') as $f) {
+            if (isset($args[$f]) && $args[$f] !== '') {
+                $jobData[$f] = $f === 'salary' ? (float) $args[$f] : (string) $args[$f];
+            }
+        }
+        if (!$data && !$jobData) {
+            throw new \InvalidArgumentException('No updatable fields given');
+        }
+        $users = new \App\Models\Users_model();
+        if ($data) {
+            $users->ci_save($data, $id);
+        }
+        if ($jobData) {
+            $jobData['user_id'] = $id;
+            $users->save_job_info($jobData);
+        }
+        return $this->cleanRow($this->staffRow($id));
+    }
+
+    private function teamMemberDeactivate(array $args, $user) {
+        if (empty($args['confirm'])) {
+            throw new \InvalidArgumentException('confirm=true is required to deactivate a team member');
+        }
+        $id = isset($args['id']) ? (int) $args['id'] : 0;
+        if (!$id) {
+            throw new \InvalidArgumentException('id is required');
+        }
+        if ($id === (int) $user->id) {
+            throw new \InvalidArgumentException('You cannot deactivate yourself');
+        }
+        $this->staffRow($id);
+        $users = new \App\Models\Users_model();
+        $users->ci_save(array('status' => 'inactive', 'disable_login' => 1), $id);
+        return $this->cleanRow($this->staffRow($id));
+    }
+
+    private function teamMemberDelete(array $args, $user) {
+        if (empty($args['confirm'])) {
+            throw new \InvalidArgumentException('confirm=true is required to delete a team member');
+        }
+        $id = isset($args['id']) ? (int) $args['id'] : 0;
+        if (!$id) {
+            throw new \InvalidArgumentException('id is required');
+        }
+        if ($id === (int) $user->id) {
+            throw new \InvalidArgumentException('You cannot delete yourself');
+        }
+        $existing = $this->staffRow($id);
+        $users = new \App\Models\Users_model();
+        if (!$users->delete($id)) {
+            throw new \RuntimeException('Team member could not be deleted');
+        }
+        return array('deleted' => true, 'id' => $id, 'email' => $existing->email);
     }
 
     private function listEntity($cfg, array $args) {

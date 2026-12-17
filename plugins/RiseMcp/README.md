@@ -98,6 +98,7 @@ Generic MCP client JSON:
 ## Tools
 
 Read: `dashboard_stats`, `global_search`, `team_members_list`,
+`team_member_get`, `roles_list`,
 `error_logs_list`, `error_log_read` (tail of `writable/logs`, max 500
 lines, secrets redacted — for debugging through MCP),
 `projects_list`, `project_get`, `tasks_list`, `task_get`,
@@ -109,7 +110,11 @@ Write (read_write tokens only): `project_create`, `project_update`,
 `task_create`, `task_update`, `client_create`, `client_update`,
 `lead_create`, `lead_update`, `invoice_create` (accepts `items:
 [{title, quantity, rate}]`), `invoice_update`, `ticket_create`,
-`ticket_update`, `ticket_reply`.
+`ticket_update`, `ticket_reply`, `team_member_create`,
+`team_member_invite` (24-hour signup invitation email),
+`team_member_update`, `team_member_deactivate` and
+`team_member_delete` (both require `confirm=true`; delete is the
+UI soft delete, passwords are hashed and never returned).
 
 Lists accept `search`, `limit` (max 100) and `offset`.
 
