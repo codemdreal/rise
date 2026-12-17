@@ -10,11 +10,13 @@ require __DIR__ . '/../Libraries/Server.php';
 require __DIR__ . '/../Libraries/Store.php';
 require __DIR__ . '/../Libraries/OAuth.php';
 require __DIR__ . '/../Libraries/ErrorLogs.php';
+require __DIR__ . '/../Libraries/CrmTools.php';
 
 use RiseMcp\Libraries\Server;
 use RiseMcp\Libraries\Store;
 use RiseMcp\Libraries\OAuth;
 use RiseMcp\Libraries\ErrorLogs;
+use RiseMcp\Libraries\CrmTools;
 
 $failures = 0;
 function check($label, $condition) {
@@ -282,6 +284,18 @@ check('redact db url + rise token', strpos(
 @unlink($logDir . '/install.log');
 @unlink($logDir . '/not-a-log.txt');
 @rmdir($logDir);
+
+// --- role permission validation ---
+$norm = CrmTools::validatePermissions(array('can_create_tasks' => true, 'can_delete_tasks' => '', 'leave' => '', 'client' => 'read_only'));
+check('permission bool normalized', $norm['can_create_tasks'] === '1' && $norm['can_delete_tasks'] === '');
+check('permission enum kept', $norm['client'] === 'read_only' && $norm['leave'] === '');
+foreach (array(array('nope' => '1'), array('can_create_tasks' => 'yes'), array('leave' => 'own'), array()) as $badPerms) {
+    $rejected = false;
+    try { CrmTools::validatePermissions($badPerms); } catch (Throwable $e) { $rejected = true; }
+    check('permission invalid rejected: ' . json_encode($badPerms), $rejected);
+}
+$spec = CrmTools::permissionSpec();
+check('permission spec covers admin+delete keys', isset($spec['can_manage_all_kinds_of_settings'], $spec['can_delete_projects'], $spec['invoice']));
 
 echo $failures === 0 ? "\nALL TESTS PASSED\n" : "\n$failures TEST(S) FAILED\n";
 exit($failures === 0 ? 0 : 1);

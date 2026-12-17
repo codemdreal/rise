@@ -91,6 +91,15 @@ class CrmTools {
             'id' => array('type' => 'integer'),
         ), false, array('id'));
         $tools[] = $this->tool('roles_list', 'List assignable team member roles (id, title). Use role_id from here, or role="admin" for a full admin, in team_member_create/invite/update.', array(), false);
+        $tools[] = $this->tool('role_get', 'Get one role with its full decoded permission set and member count. Give id or title (e.g. "Intern").', array(
+            'id' => array('type' => 'integer'),
+            'title' => array('type' => 'string'),
+        ), false);
+        $tools[] = $this->tool('role_permissions_update', 'Merge permission changes into a role (only given keys change; unknown keys/values rejected). Checkbox permissions take "1" or "" (empty = off). Module permissions take their UI values, e.g. leave="" (apply own leave only, cannot approve), client="read_only", ticket="assigned_only", invoice="" (no access). Read back with role_get to verify.', array(
+            'id' => array('type' => 'integer'),
+            'title' => array('type' => 'string'),
+            'permissions' => array('type' => 'object', 'description' => 'Map of permission key => value ("1"/"" for checkboxes, UI enum string for modules)'),
+        ), true, array('permissions'));
         $memberProps = array(
             'first_name' => array('type' => 'string'),
             'last_name' => array('type' => 'string'),
@@ -201,6 +210,12 @@ class CrmTools {
         }
         if ($name === 'roles_list') {
             return $this->rolesList();
+        }
+        if ($name === 'role_get') {
+            return $this->roleGet($args);
+        }
+        if ($name === 'role_permissions_update') {
+            return $this->rolePermissionsUpdate($args, $user);
         }
         if ($name === 'team_member_create') {
             return $this->teamMemberCreate($args, $user);
@@ -354,6 +369,146 @@ class CrmTools {
         $rows = $this->db->table($this->table('roles'))
             ->select('id, title')->where('deleted', 0)->orderBy('id')->get()->getResult();
         return array('roles' => array_map(array($this, 'cleanRow'), $rows));
+    }
+
+
+    /** Permission keys + allowed values, mirroring app/Views/roles/permissions.php. */
+    public static function permissionSpec() {
+        $check = array('', '1');
+        $spec = array();
+        foreach (array(
+            'do_not_show_projects', 'can_manage_all_projects', 'can_create_projects',
+            'can_edit_projects', 'can_edit_only_own_created_projects',
+            'can_delete_projects', 'can_delete_only_own_created_projects',
+            'can_add_remove_project_members', 'can_create_tasks', 'can_edit_tasks',
+            'can_delete_tasks', 'can_comment_on_tasks', 'show_assigned_tasks_only',
+            'can_update_only_assigned_tasks_status', 'can_create_milestones',
+            'can_edit_milestones', 'can_delete_milestones', 'can_delete_files',
+            'can_upload_and_edit_files', 'can_view_files',
+            'can_manage_all_kinds_of_settings', 'can_manage_user_role_and_permissions',
+            'can_add_or_invite_new_team_members', 'can_activate_deactivate_team_members',
+            'can_delete_team_members', 'disable_event_sharing', 'hide_team_members_list',
+            'hide_team_members_list_from_dropdowns', 'can_view_team_members_contact_info',
+            'can_view_team_members_social_links', 'can_delete_leave_application',
+            'can_access_quick_assistant', 'can_access_ai_chatbox',
+        ) as $k) {
+            $spec[$k] = $check;
+        }
+        $spec['client_feedback_access_permission'] = array('', 'all');
+        $spec['can_comment_on_projects'] = array('', 'all');
+        $spec['team_members_note_manage_permission'] = array('', 'all');
+        $spec['team_member_update_permission'] = array('', 'all', 'specific');
+        $spec['job_info_manage_permission'] = array('', 'all');
+        $spec['leave'] = array('', 'all', 'specific');
+        $spec['attendance'] = array('', 'all', 'specific');
+        $spec['timesheet_manage_permission'] = array('', 'own', 'all', 'own_project_members', 'own_project_members_excluding_own', 'specific', 'specific_excluding_own');
+        $spec['lead'] = array('', 'all', 'own');
+        $spec['client'] = array('', 'all', 'own', 'read_only', 'specific');
+        $spec['ticket'] = array('', 'all', 'assigned_only', 'specific');
+        $spec['help_and_knowledge_base'] = array('', 'all');
+        $spec['announcement'] = array('', 'all');
+        $spec['invoice'] = array('', 'all', 'read_only', 'manage_own_client_invoices', 'manage_own_client_invoices_except_delete', 'view_own_client_invoices', 'manage_only_own_created_invoices', 'manage_only_own_created_invoices_except_delete');
+        $spec['estimate'] = array('', 'all', 'view_all', 'manage_own_created_estimates', 'manage_own_clients_estimates', 'view_own_clients_estimates', 'manage_own_leads_estimates', 'view_own_leads_estimates', 'manage_own_clients_and_leads_estimates', 'view_own_clients_and_leads_estimates');
+        $spec['contract'] = array('', 'all', 'manage_only_own_client_contracts', 'see_only_own_client_contracts');
+        $spec['proposal'] = array('', 'all', 'view_all', 'manage_own_created_proposals', 'manage_own_clients_proposals', 'view_own_clients_proposals', 'manage_own_leads_proposals', 'view_own_leads_proposals', 'manage_own_clients_and_leads_proposals', 'view_own_clients_and_leads_proposals');
+        $spec['order'] = array('', 'all');
+        $spec['subscription'] = array('', 'all', 'read_only');
+        $spec['expense'] = array('', 'all', 'manage_own_created_expenses');
+        $spec['message_permission'] = array('', 'no', 'specific');
+        $spec['timeline_permission'] = array('', 'no', 'specific');
+        $spec['accessible_ai_agents_permission'] = array('', 'all', 'specific');
+        // Specific-target lists (comma ids from the UI dropdowns); plain string, length-capped.
+        foreach (array('leave_specific', 'attendance_specific', 'ticket_specific', 'client_specific',
+            'team_member_update_permission_specific', 'timesheet_manage_permission_specific',
+            'message_permission_specific', 'timeline_permission_specific',
+            'accessible_ai_agents_permission_specific') as $k) {
+            $spec[$k] = null;
+        }
+        return $spec;
+    }
+
+    /** Validate + normalize a permission map; throws on unknown key/value. */
+    public static function validatePermissions(array $permissions) {
+        if (!$permissions) {
+            throw new \InvalidArgumentException('permissions must be a non-empty object');
+        }
+        $spec = self::permissionSpec();
+        $out = array();
+        foreach ($permissions as $key => $value) {
+            if (!array_key_exists($key, $spec)) {
+                throw new \InvalidArgumentException('Unknown permission key: ' . $key);
+            }
+            if (is_bool($value)) {
+                $value = $value ? '1' : '';
+            } elseif (is_int($value)) {
+                $value = (string) $value;
+            }
+            if (!is_string($value) || strlen($value) > 500) {
+                throw new \InvalidArgumentException('Permission ' . $key . ' must be a short string');
+            }
+            if ($spec[$key] !== null && !in_array($value, $spec[$key], true)) {
+                throw new \InvalidArgumentException('Permission ' . $key . ' must be one of: '
+                    . implode(', ', array_map(function ($v) { return $v === '' ? '""' : $v; }, $spec[$key])));
+            }
+            $out[$key] = $value;
+        }
+        return $out;
+    }
+
+    private function roleRow(array $args) {
+        $q = $this->db->table($this->table('roles'))->where('deleted', 0);
+        if (!empty($args['id'])) {
+            $q->where('id', (int) $args['id']);
+        } elseif (!empty($args['title'])) {
+            $q->where('LOWER(title)', strtolower(trim((string) $args['title'])));
+        } else {
+            throw new \InvalidArgumentException('Give role id or title');
+        }
+        $row = $q->get(1)->getRow();
+        if (!$row) {
+            throw new \RuntimeException('Role not found; use roles_list');
+        }
+        return $row;
+    }
+
+    private function roleGet(array $args) {
+        $row = $this->roleRow($args);
+        $permissions = $row->permissions ? @unserialize($row->permissions) : array();
+        if (!is_array($permissions)) {
+            $permissions = array();
+        }
+        $members = $this->db->table($this->table('users'))
+            ->select('COUNT(*) AS c')->where('role_id', (int) $row->id)
+            ->where('user_type', 'staff')->where('deleted', 0)->get()->getRow();
+        return array(
+            'id' => (int) $row->id,
+            'title' => $row->title,
+            'member_count' => $members ? (int) $members->c : 0,
+            'permissions' => $permissions ? $permissions : new \stdClass(),
+        );
+    }
+
+    private function rolePermissionsUpdate(array $args, $user) {
+        if (empty($args['permissions']) || !is_array($args['permissions'])) {
+            throw new \InvalidArgumentException('permissions object is required');
+        }
+        $changes = self::validatePermissions($args['permissions']);
+        $row = $this->roleRow($args);
+        $current = $row->permissions ? @unserialize($row->permissions) : array();
+        if (!is_array($current)) {
+            $current = array();
+        }
+        $merged = array_merge($current, $changes);
+        try {
+            $merged = app_hooks()->apply_filters('app_filter_role_permissions_save_data', $merged);
+        } catch (\Throwable $e) {
+            // Plugin filter failure must not block the save (UI parity).
+        }
+        $roles = new \App\Models\Roles_model();
+        $roles->ci_save(array('permissions' => serialize($merged)), (int) $row->id);
+        $out = $this->roleGet(array('id' => (int) $row->id));
+        $out['changed_keys'] = array_keys($changes);
+        return $out;
     }
 
     /** Resolve role/role_id args to [is_admin, role_id]; $allowAdmin=false for invitations (UI parity). */
