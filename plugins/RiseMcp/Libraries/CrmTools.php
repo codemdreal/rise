@@ -505,7 +505,8 @@ class CrmTools {
             // Plugin filter failure must not block the save (UI parity).
         }
         $roles = new \App\Models\Roles_model();
-        $roles->ci_save(array('permissions' => serialize($merged)), (int) $row->id);
+        $saveData = array('permissions' => serialize($merged));
+        $roles->ci_save($saveData, (int) $row->id);
         $out = $this->roleGet(array('id' => (int) $row->id));
         $out['changed_keys'] = array_keys($changes);
         return $out;
