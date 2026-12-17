@@ -85,7 +85,7 @@ $mcpUrl = rtrim(base_url(), '/') . '/mcp';
             <div class="card">
                 <div class="card-header"><h4>Manual tokens (fallback)</h4></div>
                 <div class="card-body">
-                    <p class="text-muted">Only needed for clients without OAuth support. Prefer connecting by URL above.</p>
+                    <p class="text-muted">Only needed for clients without OAuth support. Prefer connecting by URL above. For the internship site's "Invite to CRM" button, create a token named "Internship Invite" with Read + write access here, then paste it in the internship admin under Interns, CRM settings.</p>
                     <form method="post" action="<?php echo $esc(get_uri('mcp_settings/create_token')); ?>" class="general-form">
                         <?php echo csrf_field(); ?>
                         <div class="form-group">
