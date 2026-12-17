@@ -33,7 +33,7 @@ app_hooks()->add_action('app_hook_signin_extension', function () {
     echo '<div style="margin-top:14px"><button type="button" id="pk-signin-btn" '
         . 'style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:11px 16px;'
         . 'background:#101828;color:#ffffff;border:1px solid #101828;border-radius:6px;font-size:15px;font-weight:600;cursor:pointer">'
-        . '<span aria-hidden="true">🔐</span> Sign in with a passkey</button></div>';
+        . '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;flex:none"><circle cx="8" cy="15" r="4"/><path d="m10.9 12.1 8.6-8.6"/><path d="m18 5 2 2"/><path d="m15 8 2 2"/></svg> Sign in with a passkey</button></div>';
     echo view('Passkey\Views\passkey_js');
     echo '<script>document.getElementById("pk-signin-btn").addEventListener("click",function(){'
         . 'var btn=this;btn.disabled=true;'
@@ -48,7 +48,7 @@ foreach (array('app_hook_team_members_my_preferences_extension', 'app_hook_clien
     app_hooks()->add_action($hook, function () {
         $label = 'Passkeys';
         if (function_exists('app_lang')) { $v = app_lang('passkeys'); if ($v && $v !== 'default_lang.passkeys') $label = $v; }
-        echo '<div style="margin-top:14px"><a href="' . htmlspecialchars(get_uri('passkey/manage'), ENT_QUOTES, 'UTF-8') . '">🔐 '
+        echo '<div style="margin-top:14px"><a href="' . htmlspecialchars(get_uri('passkey/manage'), ENT_QUOTES, 'UTF-8') . '"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;flex:none"><circle cx="8" cy="15" r="4"/><path d="m10.9 12.1 8.6-8.6"/><path d="m18 5 2 2"/><path d="m15 8 2 2"/></svg> '
             . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</a></div>';
     });
 }

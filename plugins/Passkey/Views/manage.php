@@ -5,7 +5,7 @@ $lang=function($k,$f){if(function_exists('app_lang')){$v=app_lang($k);if($v&&$v!
 <!DOCTYPE html><html lang="en"><head><?php echo view('includes/head'); ?></head>
 <body class="public-view signin-page"><div class="scrollable-page"><div class="form-signin" style="max-width:640px">
 <div class="card bg-white mb15"><div class="card-body p30 rounded-bottom">
-<h3 style="margin-top:0">🔐 <?php echo $esc($lang('passkeys','Passkeys')); ?></h3>
+<h3 style="margin-top:0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;flex:none"><circle cx="8" cy="15" r="4"/><path d="m10.9 12.1 8.6-8.6"/><path d="m18 5 2 2"/><path d="m15 8 2 2"/></svg> <?php echo $esc($lang('passkeys','Passkeys')); ?></h3>
 <p class="text-muted"><?php echo $esc($lang('passkey_hint','Sign in with your fingerprint, face, or device PIN — no password needed.')); ?></p>
 <?php if(!$enabled){?><div class="alert alert-warning">Passkey login is currently disabled by the administrator.</div><?php }?>
 <div id="pk-list">
