@@ -90,7 +90,7 @@ $sip_csrf_hash = function_exists('csrf_hash') ? csrf_hash() : '';
 <div id="sip-toast"></div>
 <audio id="sip-remote-audio" autoplay></audio>
 
-<script src="https://cdn.jsdelivr.net/npm/jssip@3.15.0/lib/JsSIP.min.js"></script>
+<script src="<?php echo base_url('plugins/SipCalling/assets/JsSIP.min.js?v=3.15.0'); ?>"></script>
 <script>
 (function(){
 "use strict";
