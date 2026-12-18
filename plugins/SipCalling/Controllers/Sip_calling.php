@@ -40,8 +40,8 @@ class Sip_calling extends Security_Controller {
             $t = $this->store->trunk(true);
             return $this->json(array(
                 'websocket_url' => $t['websocket_url'],
-                'sip_uri' => $t['username'] && $t['domain'] ? 'sip:' . $t['username'] . '@' . $t['domain'] : '',
-                'authorization_user' => $t['username'],
+                'sip_uri' => 'sip:' . $t['gateway_extension'] . '@' . $t['gateway_domain'],
+                'authorization_user' => $t['gateway_extension'],
                 'password' => $t['password'],
                 'display_name' => $t['caller_id'],
                 'domain' => $t['domain'],
@@ -50,7 +50,7 @@ class Sip_calling extends Security_Controller {
                 'dtmf' => $t['dtmf'],
                 'channels' => $t['channels'],
                 'registration' => $t['registration'],
-                'configured' => (bool) ($t['websocket_url'] && $t['username'] && $t['password']),
+                'configured' => (bool) ($t['websocket_url'] && $t['gateway_extension'] && $t['password']),
             ));
         } catch (\Throwable $e) { return $this->json(array('error' => $e->getMessage()), 403); }
     }

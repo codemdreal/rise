@@ -88,7 +88,9 @@ class Store {
             'channels' => 3,
             'registration' => true,
             'domain' => '123.0.31.250',
-            'websocket_url' => '',
+            'websocket_url' => 'wss://sip.189-31-43-169.sslip.io/ws',
+            'gateway_extension' => '1001',
+            'gateway_domain' => 'sip.189-31-43-169.sslip.io',
             'stun' => 'stun:stun.l.google.com:19302',
         );
     }
@@ -111,7 +113,9 @@ class Store {
             'channels' => (int) $this->pref('trunk_channels', $d['channels']),
             'registration' => $reg === '' ? $d['registration'] : $reg === '1',
             'domain' => $this->pref('trunk_domain', $d['domain']),
-            'websocket_url' => $this->get('trunk_websocket_url', ''),
+            'websocket_url' => $this->pref('trunk_websocket_url', $d['websocket_url']),
+            'gateway_extension' => $d['gateway_extension'],
+            'gateway_domain' => $d['gateway_domain'],
             'stun' => $this->pref('trunk_stun', $d['stun']),
             'has_password' => $this->get('trunk_password_enc', '') !== '',
         );

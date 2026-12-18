@@ -21,7 +21,7 @@ $lang["sip_host_hint"] = "Provider SIP server, e.g. sip.callix.example";
 $lang["sip_port"] = "Port";
 $lang["sip_username"] = "Username";
 $lang["sip_password"] = "Password";
-$lang["sip_password_hint"] = "Stored encrypted. Leave blank to keep the saved password.";
+$lang["sip_password_hint"] = "Gateway extension password (EXT_PASSWORD in Dokploy SIP Gateway environment). Stored encrypted. Leave blank to keep the saved password. The Callix password goes in Dokploy, not here.";
 $lang["caller_id"] = "Caller ID";
 $lang["caller_id_hint"] = "Number shown to the person you call (must be allowed by the provider).";
 $lang["sip_transport"] = "Transport";
@@ -30,7 +30,7 @@ $lang["sip_codecs_hint"] = "Preferred order, comma separated, as given by the pr
 $lang["sip_domain"] = "SIP domain / realm";
 $lang["sip_domain_hint"] = "Usually the same as the host. Used in the SIP address sip:username@domain.";
 $lang["sip_websocket_url"] = "WebSocket URL (WSS)";
-$lang["sip_websocket_hint"] = "Required for the browser softphone, e.g. wss://sip.example.com:8089/ws. Plain UDP/TCP/TLS trunks cannot run in a browser; ask the provider for a WebRTC/WSS endpoint or put Asterisk/FreePBX in front of the trunk.";
+$lang["sip_websocket_hint"] = "Required for the browser softphone, e.g. wss://sip.example.com:8089/ws. Prefilled with the DIGI5 Asterisk WebRTC gateway in front of the Callix UDP trunk.";
 $lang["sip_websocket_missing"] = "No WebSocket (WSS) URL is set yet, so the browser softphone cannot register. Add it in Settings > Plugins > SIP Calling.";
 $lang["enable_calling"] = "Enable calling";
 $lang["enable_calling_hint"] = "Permitted team members get a softphone with dial pad, click-to-call and incoming call popups.";
@@ -68,7 +68,7 @@ $lang["sip_channels_hint"] = "Number of simultaneous calls allowed on this trunk
 $lang["sip_registration"] = "Registration";
 $lang["sip_registration_yes"] = "Yes - registers to provider";
 $lang["sip_registration_no"] = "No";
-$lang["sip_prefilled_hint"] = "Callix trunk details are prefilled. Enter the SIP password, then save.";
-$lang["sip_password_placeholder"] = "Enter the Callix SIP password";
+$lang["sip_prefilled_hint"] = "Callix trunk and WebRTC gateway are prefilled. Enter the gateway extension password (EXT_PASSWORD from Dokploy), then save. Set CALLIX_PASSWORD in Dokploy for the trunk leg.";
+$lang["sip_password_placeholder"] = "Enter the gateway extension password";
 
 return $lang;
