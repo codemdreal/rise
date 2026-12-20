@@ -196,6 +196,7 @@ class CrmTools {
     }
 
     public function execute($name, array $args, $user) {
+        $this->loadSettings($user);
         if ($name === 'dashboard_stats') {
             return $this->dashboardStats();
         }
@@ -657,6 +658,20 @@ class CrmTools {
             return (bool) send_app_mail($data['email'], $subject, $message, array('email_log' => array('context' => 'team_member', 'context_id' => (int) $userId, 'template_name' => 'login_info', 'hide_message' => true)));
         } catch (\Throwable $e) {
             return false;
+        }
+    }
+
+    // MCP requests don't go through App_Controller, which loads DB settings
+    // into config; without this get_setting('email_protocol') is empty and
+    // send_app_mail falls back to PHP mail() instead of the configured protocol.
+    private function loadSettings($user) {
+        try {
+            $model = new \App\Models\Settings_model();
+            $settings = $model->get_all_required_settings($user ? (int) $user->id : 0)->getResult();
+            foreach ($settings as $setting) {
+                config('Rise')->app_settings_array[$setting->setting_name] = $setting->setting_value;
+            }
+        } catch (\Throwable $e) {
         }
     }
 
