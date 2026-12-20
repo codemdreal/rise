@@ -666,6 +666,7 @@ class CrmTools {
     // send_app_mail falls back to PHP mail() instead of the configured protocol.
     private function loadSettings($user) {
         try {
+            helper(array('url', 'file', 'form', 'language', 'general', 'date_time', 'app_files', 'widget', 'activity_logs', 'currency', 'reports'));
             $rows = $this->db->table($this->prefix . 'settings')
                 ->select('setting_name, setting_value')->where('deleted', 0)->get()->getResult();
             foreach ($rows as $setting) {
