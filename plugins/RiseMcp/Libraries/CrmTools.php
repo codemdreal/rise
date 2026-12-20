@@ -742,6 +742,7 @@ class CrmTools {
         $verification->ci_save($verificationData);
 
         $sent = false;
+        $mailException = '';
         try {
             $templates = new \App\Models\Email_templates_model();
             $template = $templates->get_final_template('team_member_invitation');
@@ -759,6 +760,7 @@ class CrmTools {
             $sent = (bool) send_app_mail($email, $subject, $message, array('email_log' => array('context' => 'team_member_invitation', 'template_name' => 'team_member_invitation', 'hide_message' => true)));
         } catch (\Throwable $e) {
             $sent = false;
+            $mailException = $e->getMessage();
         }
         // Never return the invitation code/URL: it is a signup credential.
         $out = array(
@@ -768,6 +770,7 @@ class CrmTools {
             'expires_at' => date('Y-m-d H:i:s', time() + (24 * 60 * 60)),
         );
         if (!$sent) {
+            if ($mailException) { $out['email_exception'] = $mailException; }
             try {
                 $log = $this->db->table($this->prefix . 'email_logs')
                     ->select('protocol, status, error, from_email')
