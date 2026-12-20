@@ -85,6 +85,13 @@ class CrmTools {
         $tools[] = $this->tool('email_logs_list', 'List recent outgoing email logs (to, from, subject, protocol, status, error, created_at; message body never returned). Use to debug mail sending.', array(
             'search' => array('type' => 'string'), 'limit' => array('type' => 'integer'),
         ), false);
+        $tools[] = $this->tool('email_settings_get', 'Read non-secret email/resend settings (protocol, from address/name, host, port, user; passwords/keys masked as set/unset).', array(), false);
+        $tools[] = $this->tool('email_settings_update', 'Update email sending settings: protocol, from_address, from_name, smtp_host, smtp_port, smtp_user, smtp_security_type. Passwords/keys cannot be set here.', array(
+            'protocol' => array('type' => 'string'), 'from_address' => array('type' => 'string'),
+            'from_name' => array('type' => 'string'), 'smtp_host' => array('type' => 'string'),
+            'smtp_port' => array('type' => 'string'), 'smtp_user' => array('type' => 'string'),
+            'smtp_security_type' => array('type' => 'string'),
+        ), true);
         $tools[] = $this->tool('team_members_list', 'List staff team members (id, name, email, job title, is_admin, role_id, status). Optional search text and status filter (active/inactive).', array(
             'search' => array('type' => 'string'),
             'status' => array('type' => 'string', 'description' => 'active or inactive'),
@@ -207,6 +214,12 @@ class CrmTools {
         }
         if ($name === 'email_logs_list') {
             return $this->emailLogs($args);
+        }
+        if ($name === 'email_settings_get') {
+            return $this->emailSettingsGet();
+        }
+        if ($name === 'email_settings_update') {
+            return $this->emailSettingsUpdate($args);
         }
         if ($name === 'team_members_list') {
             return $this->teamMembers($args);
@@ -656,6 +669,35 @@ class CrmTools {
             $builder->like('to_email', (string) $args['search']);
         }
         return array('email_logs' => $builder->get()->getResultArray());
+    }
+
+    private function emailSettingsGet() {
+        $rows = $this->db->table($this->prefix . 'settings')
+            ->select('setting_name, setting_value')
+            ->groupStart()->like('setting_name', 'email')->orLike('setting_name', 'resend')->groupEnd()
+            ->get()->getResultArray();
+        $out = array();
+        foreach ($rows as $r) {
+            $k = $r['setting_name'];
+            $out[$k] = preg_match('/pass|key|secret|token/i', $k) ? ($r['setting_value'] ? '(set)' : '(empty)') : $r['setting_value'];
+        }
+        return array('settings' => $out);
+    }
+
+    private function emailSettingsUpdate(array $args) {
+        $map = array(
+            'protocol' => 'email_protocol', 'from_address' => 'email_sent_from_address',
+            'from_name' => 'email_sent_from_name', 'smtp_host' => 'email_smtp_host',
+            'smtp_port' => 'email_smtp_port', 'smtp_user' => 'email_smtp_user',
+            'smtp_security_type' => 'email_smtp_security_type',
+        );
+        $model = new \App\Models\Settings_model();
+        foreach ($map as $arg => $key) {
+            if (isset($args[$arg])) {
+                $model->save_setting($key, (string) $args[$arg]);
+            }
+        }
+        return $this->emailSettingsGet();
     }
 
     private function teamMemberInvite(array $args, $user) {
