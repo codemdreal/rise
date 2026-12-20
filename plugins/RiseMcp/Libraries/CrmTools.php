@@ -671,7 +671,9 @@ class CrmTools {
             foreach ($rows as $setting) {
                 config('Rise')->app_settings_array[$setting->setting_name] = $setting->setting_value;
             }
+            config('Rise')->app_settings_array['_mcp_settings_loaded'] = count($rows);
         } catch (\Throwable $e) {
+            config('Rise')->app_settings_array['_mcp_settings_error'] = $e->getMessage();
         }
     }
 
@@ -696,6 +698,7 @@ class CrmTools {
             $k = $r['setting_name'];
             $out[$k] = preg_match('/pass|key|secret|token/i', $k) ? ($r['setting_value'] ? '(set)' : '(empty)') : $r['setting_value'];
         }
+        $out['_get_setting_email_protocol'] = function_exists('get_setting') ? get_setting('email_protocol') : '(no helper)';
         return array('settings' => $out);
     }
 
