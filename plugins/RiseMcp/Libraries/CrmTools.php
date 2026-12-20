@@ -82,6 +82,9 @@ class CrmTools {
             'lines' => array('type' => 'integer', 'description' => 'Lines to return (default 200, max 500)'),
             'search' => array('type' => 'string', 'description' => 'Only lines containing this text'),
         ), false);
+        $tools[] = $this->tool('email_logs_list', 'List recent outgoing email logs (to, from, subject, protocol, status, error, created_at; message body never returned). Use to debug mail sending.', array(
+            'search' => array('type' => 'string'), 'limit' => array('type' => 'integer'),
+        ), false);
         $tools[] = $this->tool('team_members_list', 'List staff team members (id, name, email, job title, is_admin, role_id, status). Optional search text and status filter (active/inactive).', array(
             'search' => array('type' => 'string'),
             'status' => array('type' => 'string', 'description' => 'active or inactive'),
@@ -201,6 +204,9 @@ class CrmTools {
                 isset($args['lines']) ? $args['lines'] : 200,
                 isset($args['search']) ? $args['search'] : null
             );
+        }
+        if ($name === 'email_logs_list') {
+            return $this->emailLogs($args);
         }
         if ($name === 'team_members_list') {
             return $this->teamMembers($args);
@@ -641,6 +647,17 @@ class CrmTools {
         }
     }
 
+    private function emailLogs(array $args) {
+        $limit = isset($args['limit']) ? max(1, min(50, (int) $args['limit'])) : 20;
+        $builder = $this->db->table($this->prefix . 'email_logs')
+            ->select('id, context, template_name, to_email, from_email, subject, protocol, status, error, created_at, sent_at')
+            ->orderBy('id', 'DESC')->limit($limit);
+        if (!empty($args['search'])) {
+            $builder->like('to_email', (string) $args['search']);
+        }
+        return array('email_logs' => $builder->get()->getResultArray());
+    }
+
     private function teamMemberInvite(array $args, $user) {
         $email = $this->validEmailArg($args);
         $users = new \App\Models\Users_model();
@@ -683,12 +700,26 @@ class CrmTools {
             $sent = false;
         }
         // Never return the invitation code/URL: it is a signup credential.
-        return array(
+        $out = array(
             'invitation_email' => $email,
             'role_id' => $roleId,
             'invitation_email_sent' => $sent,
             'expires_at' => date('Y-m-d H:i:s', time() + (24 * 60 * 60)),
         );
+        if (!$sent) {
+            try {
+                $log = $this->db->table($this->prefix . 'email_logs')
+                    ->select('protocol, status, error, from_email')
+                    ->where('to_email', $email)->orderBy('id', 'DESC')->get()->getRowArray();
+                if ($log) {
+                    $out['email_protocol'] = $log['protocol'];
+                    $out['email_from'] = $log['from_email'];
+                    $out['email_error'] = $log['error'];
+                }
+            } catch (\Throwable $e) {
+            }
+        }
+        return $out;
     }
 
     private function teamMemberUpdate(array $args, $user) {
