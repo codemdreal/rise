@@ -174,6 +174,30 @@ class CrmTools {
             $tools[] = $this->tool($singular . '_update', "Update a $singular by id (only given fields change).", $updateProps, true, array('id'));
         }
 
+        $roadmapTopicProps = array(
+            'department_id' => array('type' => 'integer', 'description' => 'Department id from roadmap_list'),
+            'department' => array('type' => 'string', 'description' => 'Department name or slug, alternative to department_id'),
+            'title' => array('type' => 'string'), 'description' => array('type' => 'string'),
+            'start_date' => array('type' => 'string', 'description' => 'YYYY-MM-DD'),
+            'end_date' => array('type' => 'string', 'description' => 'YYYY-MM-DD'),
+            'status' => array('type' => 'string', 'description' => 'auto (by date), completed, current or upcoming'),
+            'sort_order' => array('type' => 'integer'),
+        );
+        $tools[] = $this->tool('roadmap_list', 'Intern Roadmap plugin: departments with ordered topics, dates, effective status (completed/current/upcoming) and progress. Errors if the InternRoadmap plugin is not installed yet.', array(
+            'department' => array('type' => 'string', 'description' => 'Optional department name or slug filter'),
+        ), false);
+        $tools[] = $this->tool('roadmap_topic_create', 'Add a topic to an intern roadmap department.', $roadmapTopicProps, true, array('title'));
+        $tools[] = $this->tool('roadmap_topic_update', 'Update an intern roadmap topic by id (only given fields change).', array_merge(array('id' => array('type' => 'integer')), $roadmapTopicProps), true, array('id'));
+        $tools[] = $this->tool('roadmap_topic_delete', 'Delete an intern roadmap topic by id (soft delete). Requires confirm=true.', array(
+            'id' => array('type' => 'integer'), 'confirm' => array('type' => 'boolean', 'description' => 'Must be true'),
+        ), true, array('id', 'confirm'));
+        $roadmapDeptProps = array(
+            'name' => array('type' => 'string'), 'color' => array('type' => 'string', 'description' => 'Hex colour, e.g. #0000FE'),
+            'description' => array('type' => 'string'), 'sort_order' => array('type' => 'integer'),
+        );
+        $tools[] = $this->tool('roadmap_department_create', 'Add an intern roadmap department.', $roadmapDeptProps, true, array('name'));
+        $tools[] = $this->tool('roadmap_department_update', 'Update an intern roadmap department by id (only given fields change).', array_merge(array('id' => array('type' => 'integer')), $roadmapDeptProps), true, array('id'));
+
         $tools[] = $this->tool('ticket_reply', 'Add a reply/comment to a ticket.', array(
             'ticket_id' => array('type' => 'integer'),
             'description' => array('type' => 'string'),
@@ -252,6 +276,9 @@ class CrmTools {
         if ($name === 'team_member_delete') {
             return $this->teamMemberDelete($args, $user);
         }
+        if (strpos($name, 'roadmap_') === 0) {
+            return $this->roadmapTool($name, $args);
+        }
         if ($name === 'ticket_reply') {
             return $this->ticketReply($args, $user);
         }
@@ -318,6 +345,156 @@ class CrmTools {
     }
 
     // ---- tools ----------------------------------------------------------
+
+    // ---- Intern Roadmap plugin tools -----------------------------------
+    // Reads/writes the InternRoadmap plugin tables directly; the plugin
+    // must be installed first (tables are created on install).
+
+    private function roadmapTables() {
+        $dept = $this->table('intern_roadmap_departments');
+        $topic = $this->table('intern_roadmap_topics');
+        if (!$this->db->tableExists($dept) || !$this->db->tableExists($topic)) {
+            throw new \RuntimeException('InternRoadmap plugin is not installed yet; install it from Settings > Plugins first.');
+        }
+        return array($dept, $topic);
+    }
+
+    private function roadmapEffectiveStatus($row) {
+        if (in_array($row->status, array('completed', 'current', 'upcoming'), true)) {
+            return $row->status;
+        }
+        $today = date('Y-m-d');
+        if ($row->end_date && $row->end_date < $today) return 'completed';
+        if ($row->start_date && $row->start_date > $today) return 'upcoming';
+        if ($row->start_date && $row->start_date <= $today && (!$row->end_date || $row->end_date >= $today)) return 'current';
+        return 'upcoming';
+    }
+
+    private function roadmapDepartmentId($args, $deptTable) {
+        if (!empty($args['department_id'])) {
+            $row = $this->db->table($deptTable)->where('id', (int) $args['department_id'])->where('deleted', 0)->get()->getRow();
+            if (!$row) throw new \InvalidArgumentException('Roadmap department #' . (int) $args['department_id'] . ' not found; use roadmap_list');
+            return (int) $row->id;
+        }
+        if (!empty($args['department'])) {
+            $needle = trim((string) $args['department']);
+            $row = $this->db->table($deptTable)->where('deleted', 0)
+                ->groupStart()->where('slug', $needle)->orWhere('name', $needle)->groupEnd()
+                ->get()->getRow();
+            if (!$row) throw new \InvalidArgumentException('Roadmap department "' . $needle . '" not found; use roadmap_list');
+            return (int) $row->id;
+        }
+        return 0;
+    }
+
+    private function roadmapTool($name, array $args) {
+        list($deptTable, $topicTable) = $this->roadmapTables();
+        if ($name === 'roadmap_list') {
+            $q = $this->db->table($deptTable)->where('deleted', 0);
+            if (!empty($args['department'])) {
+                $needle = trim((string) $args['department']);
+                $q->groupStart()->where('slug', $needle)->orWhere('name', $needle)->groupEnd();
+            }
+            $departments = array();
+            foreach ($q->orderBy('sort_order')->orderBy('id')->get()->getResult() as $dept) {
+                $topics = array();
+                $done = 0;
+                foreach ($this->db->table($topicTable)->where('department_id', $dept->id)->where('deleted', 0)
+                             ->orderBy('sort_order')->orderBy('id')->get()->getResult() as $t) {
+                    $effective = $this->roadmapEffectiveStatus($t);
+                    if ($effective === 'completed') $done++;
+                    $topics[] = array('id' => (int) $t->id, 'title' => $t->title, 'description' => $t->description,
+                        'start_date' => $t->start_date, 'end_date' => $t->end_date, 'status' => $t->status,
+                        'effective_status' => $effective, 'sort_order' => (int) $t->sort_order);
+                }
+                $departments[] = array('id' => (int) $dept->id, 'name' => $dept->name, 'slug' => $dept->slug,
+                    'color' => $dept->color, 'description' => $dept->description, 'sort_order' => (int) $dept->sort_order,
+                    'total_topics' => count($topics), 'completed_topics' => $done,
+                    'progress_percent' => count($topics) ? round($done * 100 / count($topics)) : 0,
+                    'topics' => $topics);
+            }
+            return array('departments' => $departments);
+        }
+        if ($name === 'roadmap_topic_create' || $name === 'roadmap_topic_update') {
+            $data = array();
+            $deptId = $this->roadmapDepartmentId($args, $deptTable);
+            if ($deptId) $data['department_id'] = $deptId;
+            foreach (array('title', 'description') as $f) {
+                if (array_key_exists($f, $args) && $args[$f] !== null) $data[$f] = trim((string) $args[$f]);
+            }
+            foreach (array('start_date', 'end_date') as $f) {
+                if (array_key_exists($f, $args)) {
+                    $v = trim((string) $args[$f]);
+                    if ($v !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) {
+                        throw new \InvalidArgumentException($f . ' must be YYYY-MM-DD');
+                    }
+                    $data[$f] = $v !== '' ? $v : null;
+                }
+            }
+            if (isset($data['start_date'], $data['end_date']) && $data['start_date'] && $data['end_date'] && $data['end_date'] < $data['start_date']) {
+                throw new \InvalidArgumentException('end_date must not be before start_date');
+            }
+            if (array_key_exists('status', $args)) {
+                if (!in_array($args['status'], array('auto', 'completed', 'current', 'upcoming'), true)) {
+                    throw new \InvalidArgumentException('status must be auto, completed, current or upcoming');
+                }
+                $data['status'] = $args['status'];
+            }
+            if (array_key_exists('sort_order', $args)) $data['sort_order'] = (int) $args['sort_order'];
+            $data['updated_at'] = date('Y-m-d H:i:s');
+            if ($name === 'roadmap_topic_create') {
+                if (empty($data['department_id'])) throw new \InvalidArgumentException('department_id or department is required');
+                if (empty($data['title'])) throw new \InvalidArgumentException('title is required');
+                if (!isset($data['status'])) $data['status'] = 'auto';
+                if (!isset($data['sort_order'])) $data['sort_order'] = 0;
+                $data['deleted'] = 0;
+                $data['created_at'] = date('Y-m-d H:i:s');
+                $this->db->table($topicTable)->insert($data);
+                return array('id' => (int) $this->db->insertID(), 'created' => true);
+            }
+            $id = isset($args['id']) ? (int) $args['id'] : 0;
+            if (!$id) throw new \InvalidArgumentException('id is required');
+            if (!$this->db->table($topicTable)->where('id', $id)->where('deleted', 0)->get()->getRow()) {
+                throw new \RuntimeException('Roadmap topic #' . $id . ' not found');
+            }
+            $this->db->table($topicTable)->where('id', $id)->update($data);
+            return array('id' => $id, 'updated' => true);
+        }
+        if ($name === 'roadmap_topic_delete') {
+            if (empty($args['confirm'])) throw new \InvalidArgumentException('confirm=true is required to delete a roadmap topic');
+            $id = isset($args['id']) ? (int) $args['id'] : 0;
+            if (!$id) throw new \InvalidArgumentException('id is required');
+            $this->db->table($topicTable)->where('id', $id)->update(array('deleted' => 1));
+            return array('id' => $id, 'deleted' => true);
+        }
+        if ($name === 'roadmap_department_create' || $name === 'roadmap_department_update') {
+            $data = array();
+            foreach (array('name', 'color', 'description') as $f) {
+                if (array_key_exists($f, $args) && $args[$f] !== null) $data[$f] = trim((string) $args[$f]);
+            }
+            if (array_key_exists('sort_order', $args)) $data['sort_order'] = (int) $args['sort_order'];
+            if ($name === 'roadmap_department_create') {
+                if (empty($data['name'])) throw new \InvalidArgumentException('name is required');
+                $slug = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($data['name'])), '-') ?: 'department';
+                $base = $slug; $n = 2;
+                while ($this->db->table($deptTable)->where('slug', $slug)->countAllResults() > 0) {
+                    $slug = $base . '-' . $n++;
+                }
+                $data['slug'] = $slug;
+                if (empty($data['color'])) $data['color'] = '#0000FE';
+                if (!isset($data['sort_order'])) $data['sort_order'] = 0;
+                $data['deleted'] = 0;
+                $this->db->table($deptTable)->insert($data);
+                return array('id' => (int) $this->db->insertID(), 'slug' => $slug, 'created' => true);
+            }
+            $id = isset($args['id']) ? (int) $args['id'] : 0;
+            if (!$id) throw new \InvalidArgumentException('id is required');
+            if (!$data) throw new \InvalidArgumentException('No updatable fields given');
+            $this->db->table($deptTable)->where('id', $id)->update($data);
+            return array('id' => $id, 'updated' => true);
+        }
+        throw new \InvalidArgumentException('Unknown tool: ' . $name);
+    }
 
     private function dashboardStats() {
         $count = function ($table, $where = array()) {
