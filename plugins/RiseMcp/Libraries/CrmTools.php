@@ -755,6 +755,7 @@ class CrmTools {
             );
             $message = $parser->setData($parserData)->renderString($template->message);
             $subject = $parser->setData($parserData)->renderString($template->subject);
+            $this->loadSettings($user);
             $sent = (bool) send_app_mail($email, $subject, $message, array('email_log' => array('context' => 'team_member_invitation', 'template_name' => 'team_member_invitation', 'hide_message' => true)));
         } catch (\Throwable $e) {
             $sent = false;
