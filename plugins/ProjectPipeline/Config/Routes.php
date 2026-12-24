@@ -1,0 +1,10 @@
+<?php
+namespace ProjectPipeline\Config;
+use CodeIgniter\Router\RouteCollection;
+/** @var RouteCollection $routes */
+$routes->get('project_pipeline', '\ProjectPipeline\Controllers\Project_pipeline::index');
+$routes->post('project_pipeline/save_project', '\ProjectPipeline\Controllers\Project_pipeline::save_project');
+$routes->post('project_pipeline/delete_project', '\ProjectPipeline\Controllers\Project_pipeline::delete_project');
+$routes->post('project_pipeline/save_item', '\ProjectPipeline\Controllers\Project_pipeline::save_item');
+$routes->post('project_pipeline/delete_item', '\ProjectPipeline\Controllers\Project_pipeline::delete_item');
+$routes->post('project_pipeline/save_permissions', '\ProjectPipeline\Controllers\Project_pipeline::save_permissions');
