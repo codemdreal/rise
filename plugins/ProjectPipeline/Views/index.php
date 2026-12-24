@@ -24,6 +24,7 @@ $statusColor=array('todo'=>'#667085','in_progress'=>'#0000FE','review'=>'#B54708
         <h4 style="font-weight:700;margin:0"><span style="display:inline-block;width:11px;height:11px;border-radius:3px;background:<?php echo $esc($p->color); ?>;margin-right:8px"></span><?php echo $esc($p->name); ?>
         <?php if($p->visibility==='restricted'): ?><span style="font-size:11px;font-weight:700;color:#B54708;background:#FFFAEB;border:1px solid #FEDF89;border-radius:999px;padding:2px 9px;margin-left:6px">Restricted</span><?php endif; ?></h4>
         <p style="color:#667085;font-size:13px;margin:6px 0 0;max-width:760px"><?php echo $esc($p->description); ?></p>
+        <?php if(!empty($p->linked_project_id)): ?><p style="margin:8px 0 0"><a href="<?php echo get_uri('projects/view/'.(int)$p->linked_project_id); ?>" style="display:inline-flex;gap:6px;align-items:center;font-size:12px;font-weight:700;color:#0000FE;background:#EEF2FF;border:1px solid #C7D2FE;border-radius:999px;padding:4px 12px;text-decoration:none"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0000FE" stroke-width="2.4" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>RISE Project: <?php echo $esc($p->linked_title?:('#'.(int)$p->linked_project_id)); ?></a></p><?php endif; ?>
       </div>
       <div style="text-align:right;min-width:150px">
         <div style="font-weight:700"><?php echo (int)$p->done; ?> / <?php echo (int)$p->total; ?> done</div>
@@ -122,6 +123,10 @@ $statusColor=array('todo'=>'#667085','in_progress'=>'#0000FE','review'=>'#B54708
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
         <div><label style="font-weight:600">Name</label><input name="name" id="pp-project-name" required class="form-control"></div>
         <div><label style="font-weight:600">Colour</label><input name="color" id="pp-project-color" class="form-control" value="#0000FE"></div>
+        <div><label style="font-weight:600">Linked RISE project</label><select name="linked_project_id" id="pp-project-linked" class="form-control">
+          <option value="0">Not linked</option>
+          <?php foreach($rise_projects as $rp): ?><option value="<?php echo (int)$rp->id; ?>"><?php echo $esc($rp->title); ?> (#<?php echo (int)$rp->id; ?>)</option><?php endforeach; ?></select>
+          <div style="color:#98a2b3;font-size:12px;margin-top:4px">Shows this pipeline as a tab inside that project page.</div></div>
         <div><label style="font-weight:600">Visibility</label><select name="visibility" id="pp-project-visibility" class="form-control">
           <option value="inherit">Everyone with plugin access</option>
           <option value="restricted">Restricted — selected roles / people</option></select></div>
@@ -139,11 +144,11 @@ $statusColor=array('todo'=>'#667085','in_progress'=>'#0000FE','review'=>'#B54708
     <?php echo form_close(); ?>
     <?php foreach($projects as $p): ?>
       <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid #f2f4f7;padding:9px 0">
-        <strong style="font-size:14px"><?php echo $esc($p->name); ?></strong>
+        <strong style="font-size:14px"><?php echo $esc($p->name); ?><?php if(!empty($p->linked_project_id)): ?> <span style="font-size:11px;font-weight:700;color:#0000FE;background:#EEF2FF;border-radius:999px;padding:2px 9px">Linked: <?php echo $esc($p->linked_title?:('#'.(int)$p->linked_project_id)); ?></span><?php endif; ?></strong>
         <div style="display:flex;gap:8px">
           <button type="button" class="btn btn-sm pp-edit-project" style="border:1px solid #d0d5dd;background:#fff;border-radius:6px"
             data-id="<?php echo (int)$p->id; ?>" data-name="<?php echo $esc($p->name); ?>" data-desc="<?php echo $esc($p->description); ?>"
-            data-color="<?php echo $esc($p->color); ?>" data-visibility="<?php echo $esc($p->visibility); ?>"
+            data-color="<?php echo $esc($p->color); ?>" data-linked="<?php echo (int)($p->linked_project_id??0); ?>" data-visibility="<?php echo $esc($p->visibility); ?>"
             data-roles="<?php echo $esc(implode(',',$grants[(int)$p->id]['role'])); ?>" data-users="<?php echo $esc(implode(',',$grants[(int)$p->id]['user'])); ?>">Edit / permissions</button>
           <?php echo form_open(get_uri('project_pipeline/delete_project'),array('class'=>'pp-confirm','data-confirm'=>'Delete this project and all its items?')); ?>
             <input type="hidden" name="id" value="<?php echo (int)$p->id; ?>">
@@ -189,7 +194,7 @@ $statusColor=array('todo'=>'#667085','in_progress'=>'#0000FE','review'=>'#B54708
   var r=document.getElementById('pp-item-reset');if(r)r.onclick=function(){document.getElementById('pp-item-form').reset();set('pp-item-id','');};
   document.querySelectorAll('.pp-edit-project').forEach(function(b){b.onclick=function(){
     set('pp-project-id',b.dataset.id);set('pp-project-name',b.dataset.name);set('pp-project-desc',b.dataset.desc);
-    set('pp-project-color',b.dataset.color);set('pp-project-visibility',b.dataset.visibility);
+    set('pp-project-color',b.dataset.color);set('pp-project-visibility',b.dataset.visibility);set('pp-project-linked',b.dataset.linked||'0');
     var roles=(b.dataset.roles||'').split(','),users=(b.dataset.users||'').split(',');
     document.querySelectorAll('.pp-proj-role').forEach(function(c){c.checked=roles.indexOf(c.value)>-1;});
     document.querySelectorAll('.pp-proj-user').forEach(function(c){c.checked=users.indexOf(c.value)>-1;});

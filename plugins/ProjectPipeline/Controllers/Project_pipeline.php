@@ -33,7 +33,7 @@ class Project_pipeline extends Security_Controller {
         return $this->template->rander('ProjectPipeline\Views\index',array(
             'denied'=>false,'projects'=>$projects,'staff'=>$staff,'staff_list'=>$this->store->staff(),
             'roles'=>$this->store->roles(),'grants'=>$grants,
-            'plugin_grants'=>$this->store->grants(0),
+            'plugin_grants'=>$this->store->grants(0),'rise_projects'=>$this->store->riseProjects(),
             'access_mode'=>$this->store->setting('access_mode','all_staff'),
             'stages'=>Store::$stages,'statuses'=>Store::$statuses,
             'is_admin'=>$this->isAdmin(),
@@ -47,9 +47,21 @@ class Project_pipeline extends Security_Controller {
         $id=$this->store->saveProject((int)$this->request->getPost('id'),clean_data($name),
             clean_data(trim((string)$this->request->getPost('description'))),
             clean_data(trim((string)$this->request->getPost('color'))),
-            trim((string)$this->request->getPost('visibility')));
+            trim((string)$this->request->getPost('visibility')),(int)$this->request->getPost('linked_project_id'));
         $this->store->setGrants($id,$this->request->getPost('role_ids')?:array(),$this->request->getPost('user_ids')?:array());
         $this->flash('Project saved.');return $this->back();
+    }
+    // Tab inside the RISE project page (app_filter_team_members_project_details_tab)
+    public function tab($riseProjectId=0){
+        $riseProjectId=(int)$riseProjectId;
+        $staff=array();foreach($this->store->staff() as $u)$staff[(int)$u->id]=trim($u->first_name.' '.$u->last_name);
+        $data=array('rise_project'=>$this->store->riseProject($riseProjectId),'pipeline'=>null,
+            'staff'=>$staff,'stages'=>Store::$stages,'statuses'=>Store::$statuses,'is_admin'=>$this->isAdmin());
+        if($this->store->canAccessPlugin($this->login_user)){
+            $pp=$this->store->projectByLinked($riseProjectId);
+            if($pp&&$this->store->canAccessProject($pp,$this->login_user))$data['pipeline']=$this->store->withItems($pp);
+        }
+        return view('ProjectPipeline\Views\tab',$data);
     }
     public function delete_project(){
         if(!$this->isAdmin()){$this->flash('Only an admin can delete projects.');return $this->back();}

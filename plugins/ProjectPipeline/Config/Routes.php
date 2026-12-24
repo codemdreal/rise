@@ -2,6 +2,7 @@
 namespace ProjectPipeline\Config;
 use CodeIgniter\Router\RouteCollection;
 /** @var RouteCollection $routes */
+$routes->get('project_pipeline/tab/(:num)', '\ProjectPipeline\Controllers\Project_pipeline::tab/$1');
 $routes->get('project_pipeline', '\ProjectPipeline\Controllers\Project_pipeline::index');
 $routes->post('project_pipeline/save_project', '\ProjectPipeline\Controllers\Project_pipeline::save_project');
 $routes->post('project_pipeline/delete_project', '\ProjectPipeline\Controllers\Project_pipeline::delete_project');
