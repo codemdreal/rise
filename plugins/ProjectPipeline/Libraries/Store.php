@@ -37,6 +37,11 @@ class Store {
         return in_array($assigneeId,array_map('intval',(array)$memberIds),true);
     }
     // Pure conversion decision, unit-tested.
+    // Pure delete-confirmation decision, unit-tested: deleting a pipeline
+    // requires typing its exact name (accidental-delete protection).
+    public static function deleteConfirmMatches($typed,$name){
+        return trim((string)$typed)!==''&&trim((string)$typed)===trim((string)$name);
+    }
     public static function conversionPlan($stage,$alreadyConvertedId,$target){
         if($target==='feature'&&$stage!=='idea')return 'wrong_stage';
         if($target==='task'&&$stage!=='feature')return 'wrong_stage';
@@ -62,8 +67,40 @@ class Store {
                 if(!$this->db->query("SHOW COLUMNS FROM `".$this->iTable()."` LIKE '$col'")->getRow())
                     $this->db->query("ALTER TABLE `".$this->iTable()."` ADD `$col` INT UNSIGNED NOT NULL DEFAULT 0");
             $this->autoLink();
+            $this->recoverAiTutorOnce();
         }catch(\Throwable $e){}
     }
+    // One-time recovery (2026-12-24): the AI Tutor pipeline was deleted by
+    // accident. Delete is soft (deleted=1), so restore the pipeline and its
+    // items exactly as they were, once. The flag means a later deliberate
+    // delete is never resurrected; admins can still restore manually.
+    public function recoverAiTutorOnce(){
+        if($this->setting('ai_tutor_recovery_v131','')==='done')return;
+        $row=$this->db->table($this->pTable())->where('slug','ai-tutor')->get()->getRow();
+        if($row&&(int)$row->deleted===1)$this->restoreProject((int)$row->id);
+        elseif(!$row){$this->seed();$this->autoLink();}
+        $this->setSetting('ai_tutor_recovery_v131','done');
+    }
+    // Soft-deleted pipelines (admin restore list), with deleted item counts.
+    public function deletedPipelines(){$this->ensureInstalled();
+        $rows=$this->db->table($this->pTable())->where('deleted',1)->orderBy('id')->get()->getResult();
+        foreach($rows as $p){
+            $p->item_count=$this->db->table($this->iTable())->where('project_id',(int)$p->id)
+                ->where('deleted',1)->countAllResults();
+            $rp=!empty($p->linked_project_id)?$this->riseProject($p->linked_project_id):null;
+            $p->linked_title=$rp?$rp->title:'';
+        }
+        return $rows;}
+    // Undo a soft delete: pipeline + all its items back, exactly as before.
+    // Permission grants are kept on delete, so they come back too.
+    public function restoreProject($id){$this->ensureInstalled();
+        $row=$this->db->table($this->pTable())->where('id',(int)$id)->where('deleted',1)->get()->getRow();
+        if(!$row)return false;
+        $this->db->table($this->iTable())->where('project_id',(int)$id)->update(array('deleted'=>0));
+        $this->db->table($this->pTable())->where('id',(int)$id)
+            ->update(array('deleted'=>0,'updated_at'=>date('Y-m-d H:i:s')));
+        if(empty($row->linked_project_id))$this->autoLink();
+        return true;}
     public function autoLink(){
         // AI Tutor pipeline -> RISE project 4 (created for it); generic title match for others
         $rise=$this->prefix.'projects';
@@ -248,10 +285,12 @@ class Store {
         $data['slug']=$slug;$data['deleted']=0;$data['created_at']=date('Y-m-d H:i:s');
         $this->db->table($this->pTable())->insert($data);return (int)$this->db->insertID();
     }
+    // Soft delete only: pipeline + items get deleted=1, permission grants are
+    // kept, so an admin Restore brings everything back exactly as it was.
     public function deleteProject($id){$this->ensureInstalled();
         $this->db->table($this->iTable())->where('project_id',(int)$id)->update(array('deleted'=>1));
-        $this->db->table($this->aTable())->where('project_id',(int)$id)->delete();
-        $this->db->table($this->pTable())->where('id',(int)$id)->update(array('deleted'=>1));}
+        $this->db->table($this->pTable())->where('id',(int)$id)
+            ->update(array('deleted'=>1,'updated_at'=>date('Y-m-d H:i:s')));}
     public function saveItem($id,$projectId,$stage,$title,$description,$version,$selected,$assigneeId,$status,$sortOrder,$createdBy=0){
         $this->ensureInstalled();
         if(!isset(self::$stages[$stage]))$stage='idea';

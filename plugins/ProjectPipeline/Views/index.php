@@ -35,5 +35,22 @@
     <?php endforeach; ?>
   </div>
   <?php endif; ?>
+
+  <?php if($is_admin&&!empty($deleted_pipelines)): ?>
+  <div style="background:#FEF3F2;border:1px solid #FECDCA;border-radius:16px;padding:22px;margin-top:18px">
+    <h5 style="font-weight:700;margin-top:0;color:#B42318">Admin — deleted pipelines (<?php echo count($deleted_pipelines); ?>)</h5>
+    <p style="color:#7A271A;font-size:13.5px">Deleting is soft: nothing is lost. Restore brings the pipeline, all its items and its permissions back exactly as they were.</p>
+    <?php foreach($deleted_pipelines as $dp): ?>
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #eaecf0;border-radius:12px;padding:13px 16px;margin-top:10px">
+      <div><strong style="font-size:14px"><?php echo $esc($dp->name); ?></strong>
+        <div style="color:#667085;font-size:12.5px"><?php echo (int)$dp->item_count; ?> items<?php echo $dp->linked_title?' · project: '.$esc($dp->linked_title):''; ?></div></div>
+      <?php echo form_open(get_uri('project_pipeline/restore_project'),array('style'=>'display:inline')); ?>
+        <input type="hidden" name="id" value="<?php echo (int)$dp->id; ?>">
+        <button type="submit" class="btn" style="background:#0000FE;color:#fff;font-weight:600;border-radius:8px;padding:9px 18px;white-space:nowrap">Restore</button>
+      <?php echo form_close(); ?>
+    </div>
+    <?php endforeach; ?>
+  </div>
+  <?php endif; ?>
 </div>
 </div>

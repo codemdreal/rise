@@ -55,3 +55,11 @@ Assignees: only members of the RISE project (project_members + creator)
 can be assigned — dropdown lists project members only and the server
 rejects anyone outside the project. New items auto-assign to the creator
 only when they are a project member.
+
+## v1.3.1 — accidental-delete recovery
+
+Delete was already soft (deleted=1); v1.3.1 restores the accidentally
+deleted AI Tutor pipeline once on first load after deploy (pipeline + all
+items exactly as they were), adds an admin Deleted pipelines restore list
+(project tab + standalone page), keeps permission grants on delete, and
+requires typing the pipeline name exactly to delete a pipeline.

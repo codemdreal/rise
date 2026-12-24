@@ -124,7 +124,7 @@ $selected=null;foreach($pipelines as $p)if((int)$p->id===(int)$selected_id)$sele
         <button class="pp-ghost pp-edit-pipeline" type="button" data-id="<?php echo (int)$p->id; ?>"
           data-name="<?php echo $esc($p->name); ?>" data-desc="<?php echo $esc($p->description); ?>"
           data-color="<?php echo $esc($p->color); ?>">Edit pipeline</button>
-        <?php echo form_open(get_uri('project_pipeline/delete_project'),array('class'=>'pp-confirm','data-confirm'=>'Delete this pipeline and all its items?','data-ok'=>'Delete','style'=>'display:inline')); ?>
+        <?php echo form_open(get_uri('project_pipeline/delete_project'),array('class'=>'pp-confirm','data-confirm'=>'Delete this pipeline and all its items? An admin can restore it later. Type the pipeline name to confirm:','data-confirm-name'=>$p->name,'data-ok'=>'Delete','style'=>'display:inline')); ?>
           <input type="hidden" name="id" value="<?php echo (int)$p->id; ?>">
           <input type="hidden" name="return_to" value="<?php echo $esc($returnTo); ?>">
           <button type="submit" class="pp-ghost" style="color:#b42318;border-color:#fecdca">Delete</button>
@@ -135,6 +135,26 @@ $selected=null;foreach($pipelines as $p)if((int)$p->id===(int)$selected_id)$sele
       'statuses'=>$statuses,'return_to'=>$returnTo,'show_linked'=>false)); ?>
   </div>
   <?php endforeach; ?>
+
+  <?php if($is_admin&&!empty($deleted_pipelines)): ?>
+  <div style="background:#FEF3F2;border:1px solid #FECDCA;border-radius:14px;padding:18px;margin-top:16px">
+    <h5 style="font-weight:700;margin:0 0 4px;color:#B42318">Deleted pipelines for this project (<?php echo count($deleted_pipelines); ?>)</h5>
+    <p style="color:#7A271A;font-size:13px;margin:0">Deleting is soft: nothing is lost. Restore brings the pipeline, all its items and its permissions back exactly as they were.</p>
+    <?php foreach($deleted_pipelines as $dp): ?>
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #eaecf0;border-radius:12px;padding:12px 16px;margin-top:10px">
+      <div><strong style="font-size:14px"><?php echo $esc($dp->name); ?></strong>
+        <div style="color:#667085;font-size:12.5px"><?php echo (int)$dp->item_count; ?> items</div></div>
+      <?php echo form_open(get_uri('project_pipeline/restore_project'),array('style'=>'display:inline')); ?>
+        <input type="hidden" name="id" value="<?php echo (int)$dp->id; ?>">
+        <input type="hidden" name="return_to" value="<?php echo $esc($returnTo); ?>">
+        <button type="submit" class="pp-btn" style="padding:8px 16px">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path></svg>
+          Restore</button>
+      <?php echo form_close(); ?>
+    </div>
+    <?php endforeach; ?>
+  </div>
+  <?php endif; ?>
 <?php endif; ?>
 </div>
 

@@ -43,6 +43,10 @@
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0000FE" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"></path><path d="M13 6l6 6-6 6"></path></svg></div>
     <h5 style="font-weight:700;margin:0 0 6px">Are you sure?</h5>
     <p id="pp-modal-text" style="color:#667085;font-size:14px;margin:0 0 18px"></p>
+    <div id="pp-modal-name-wrap" style="display:none;margin:0 0 18px">
+      <p id="pp-modal-name-hint" style="font-weight:700;color:#101828;font-size:14px;margin:0 0 8px"></p>
+      <input id="pp-modal-name" class="form-control" autocomplete="off" placeholder="Type the pipeline name">
+    </div>
     <div style="display:flex;gap:10px;justify-content:flex-end">
       <button type="button" id="pp-modal-cancel" class="btn" style="border:1px solid #d0d5dd;background:#fff;border-radius:8px;padding:9px 18px">Cancel</button>
       <button type="button" id="pp-modal-ok" class="btn" style="background:#0000FE;color:#fff;font-weight:600;border-radius:8px;padding:9px 18px">Confirm</button>
@@ -58,10 +62,29 @@
       var ok=document.getElementById('pp-modal-ok'),label=f.getAttribute('data-ok')||'Confirm';
       ok.textContent=label;
       ok.style.background=(label==='Delete')?'#B42318':'#0000FE';
+      var need=f.getAttribute('data-confirm-name'),wrap=document.getElementById('pp-modal-name-wrap'),
+          input=document.getElementById('pp-modal-name');
+      if(need){
+        document.getElementById('pp-modal-name-hint').textContent=need;
+        wrap.style.display='block';input.value='';ok.disabled=true;ok.style.opacity='.45';
+        input.oninput=function(){var match=input.value.trim()===need.trim();
+          ok.disabled=!match;ok.style.opacity=match?'1':'.45';};
+        setTimeout(function(){input.focus();},60);
+      }else{wrap.style.display='none';ok.disabled=false;ok.style.opacity='1';}
       modal.style.display='flex';});
   });
   document.getElementById('pp-modal-cancel').onclick=function(){modal.style.display='none';pending=null;};
-  document.getElementById('pp-modal-ok').onclick=function(){modal.style.display='none';if(pending)pending.submit();};
+  document.getElementById('pp-modal-ok').onclick=function(){
+    if(!pending)return;
+    var need=pending.getAttribute('data-confirm-name');
+    if(need){
+      var typed=document.getElementById('pp-modal-name').value;
+      if(typed.trim()!==need.trim())return;
+      var hidden=document.createElement('input');
+      hidden.type='hidden';hidden.name='confirm_name';hidden.value=typed;
+      pending.appendChild(hidden);
+    }
+    modal.style.display='none';pending.submit();};
   function set(id,v){var e=document.getElementById(id);if(e)e.value=v;}
   function fillAssignees(btn,selectedId){
     var sel=document.getElementById('pp-item-assignee');if(!sel)return;

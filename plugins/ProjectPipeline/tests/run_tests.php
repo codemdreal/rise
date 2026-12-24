@@ -75,5 +75,19 @@ check('assignee no members rejects all',Store::assigneeAllowed(7,array()),false)
 check('board members json',strpos($board,'data-members')!==false,true);
 check('three-dot menu',strpos($board,'pp-menu-btn')!==false,true);
 
+// v1.3.1 accidental-delete recovery: type-the-name confirm + soft restore
+check('delete confirm exact name',Store::deleteConfirmMatches('AI Tutor — Student + Parents App','AI Tutor — Student + Parents App'),true);
+check('delete confirm trimmed',Store::deleteConfirmMatches('  AI Tutor  ','AI Tutor'),true);
+check('delete confirm wrong name',Store::deleteConfirmMatches('AI','AI Tutor'),false);
+check('delete confirm empty',Store::deleteConfirmMatches('','AI Tutor'),false);
+check('delete confirm case differs',Store::deleteConfirmMatches('ai tutor','AI Tutor'),false);
+$store=file_get_contents(__DIR__.'/../Libraries/Store.php');
+check('delete is soft',strpos($store,"'deleted'=>1,'updated_at'")!==false,true);
+check('delete keeps grants',strpos($store,"aTable())->where('project_id',(int)\$id)->delete()"),false);
+check('restore exists',strpos($store,'function restoreProject')!==false,true);
+check('one-time ai tutor recovery',strpos($store,'ai_tutor_recovery_v131')!==false,true);
+check('tab restore list',strpos($tab,'Deleted pipelines for this project')!==false,true);
+check('tab type-name confirm',strpos($tab,'data-confirm-name')!==false,true);
+
 echo $fail? "$fail/$n FAILED\n" : "all $n tests passed\n";
 exit($fail?1:0);

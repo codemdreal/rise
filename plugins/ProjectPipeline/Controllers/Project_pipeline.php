@@ -35,6 +35,7 @@ class Project_pipeline extends Security_Controller {
             'is_admin'=>$this->isAdmin(),'login_user'=>$this->login_user,
             'message'=>$this->takeMessage(),
             'unlinked'=>$this->isAdmin()?$this->store->unlinkedPipelines():array(),
+            'deleted_pipelines'=>$this->isAdmin()?$this->store->deletedPipelines():array(),
             'rise_projects'=>$this->isAdmin()?$this->store->riseProjects():array()));
     }
     // Tab inside the RISE project page: list this project's pipelines, open
@@ -56,6 +57,9 @@ class Project_pipeline extends Security_Controller {
             'plugin_grants'=>$this->store->grants(0),
             'access_mode'=>$this->store->setting('access_mode','all_staff'),
             'default_level'=>Store::validLevel($this->store->setting('default_level','edit'),'edit'),
+            'deleted_pipelines'=>$this->isAdmin()?array_values(array_filter(
+                $this->store->deletedPipelines(),
+                function($p)use($riseProjectId){return (int)$p->linked_project_id===$riseProjectId;})):array(),
             'stages'=>Store::$stages,'statuses'=>Store::$statuses,'is_admin'=>$this->isAdmin(),
             'login_user'=>$this->login_user,'message'=>$this->takeMessage()));
     }
@@ -104,10 +108,23 @@ class Project_pipeline extends Security_Controller {
             $existing->visibility,(int)$existing->linked_project_id);
         $this->flash('Pipeline saved.');return $this->back();
     }
+    // Delete needs the pipeline name typed exactly (accidental-delete guard).
+    // It is a soft delete: an admin can Restore it with all items/permissions.
     public function delete_project(){
         if(!$this->isAdmin()){$this->flash('Only an admin can delete pipelines.');return $this->back();}
-        $this->store->deleteProject((int)$this->request->getPost('id'));
-        $this->flash('Pipeline deleted.');return $this->back();
+        $pipeline=$this->store->project((int)$this->request->getPost('id'));
+        if(!$pipeline){$this->flash('Pipeline not found.');return $this->back();}
+        if(!Store::deleteConfirmMatches($this->request->getPost('confirm_name'),$pipeline->name)){
+            $this->flash('Not deleted: type the pipeline name exactly to confirm.');return $this->back();}
+        $this->store->deleteProject((int)$pipeline->id);
+        $this->flash('Pipeline deleted: '.$pipeline->name.'. An admin can restore it from Deleted pipelines.');
+        return $this->back();
+    }
+    public function restore_project(){
+        if(!$this->isAdmin()){$this->flash('Only an admin can restore pipelines.');return $this->back();}
+        $ok=$this->store->restoreProject((int)$this->request->getPost('id'));
+        $this->flash($ok?'Pipeline restored with all its items.':'That pipeline could not be restored.');
+        return $this->back();
     }
     // Admin rescue: attach a legacy unlinked pipeline to a RISE project.
     public function attach_pipeline(){

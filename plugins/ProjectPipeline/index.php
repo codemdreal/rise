@@ -3,7 +3,7 @@
 Plugin Name: Project Pipeline
 Plugin URL: https://intern.digi5.net/project_pipeline
 Description: Pipelines live inside RISE projects, like Brainstorming boards: open a project, use its Project Pipeline tab, create one or many pipelines for that project. Stages Idea, Features picked by version (v1/v2), UI Mockup, Database Design, Frontend and Backend, each item with assignee and status. View / Edit / Supervise permission levels per role or person, managed in a Permissions popup. No sidebar menu, no standalone pipelines: without a project a pipeline cannot be created.
-Version: 1.3.0
+Version: 1.3.1
 Requires at least: 3.0
 Author: DIGI5 LTD
 Author URL: https://digi5.net

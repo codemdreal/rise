@@ -11,6 +11,7 @@ $routes->get('project_pipeline', '\ProjectPipeline\Controllers\Project_pipeline:
 $routes->post('project_pipeline/create_pipeline', '\ProjectPipeline\Controllers\Project_pipeline::create_pipeline');
 $routes->post('project_pipeline/save_project', '\ProjectPipeline\Controllers\Project_pipeline::save_project');
 $routes->post('project_pipeline/delete_project', '\ProjectPipeline\Controllers\Project_pipeline::delete_project');
+$routes->post('project_pipeline/restore_project', '\ProjectPipeline\Controllers\Project_pipeline::restore_project');
 $routes->post('project_pipeline/attach_pipeline', '\ProjectPipeline\Controllers\Project_pipeline::attach_pipeline');
 $routes->post('project_pipeline/save_item', '\ProjectPipeline\Controllers\Project_pipeline::save_item');
 $routes->post('project_pipeline/delete_item', '\ProjectPipeline\Controllers\Project_pipeline::delete_item');
