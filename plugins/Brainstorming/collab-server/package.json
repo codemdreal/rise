@@ -1,0 +1,1 @@
+{"dependencies":{"socket.io":"^4.8.1"},"description":"Live collaboration server for DIGI5 Brainstorming boards in RISE CRM","main":"server.js","name":"digi5-brainstorming-collab","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}
