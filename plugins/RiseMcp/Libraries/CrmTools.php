@@ -198,6 +198,76 @@ class CrmTools {
         $tools[] = $this->tool('roadmap_department_create', 'Add an intern roadmap department.', $roadmapDeptProps, true, array('name'));
         $tools[] = $this->tool('roadmap_department_update', 'Update an intern roadmap department by id (only given fields change).', array_merge(array('id' => array('type' => 'integer')), $roadmapDeptProps), true, array('id'));
 
+
+        // Project Pipeline plugin tools (pipelines live inside a RISE project)
+        $stageDesc = 'idea, feature, ui, database, frontend or backend';
+        $tools[] = $this->tool('pipeline_list', 'Project Pipeline plugin: list pipelines, optionally for one RISE project (rise_project_id). include_deleted=true also lists soft-deleted pipelines (restorable).', array(
+            'rise_project_id' => array('type' => 'integer'), 'include_deleted' => array('type' => 'boolean'),
+        ), false);
+        $tools[] = $this->tool('pipeline_get', 'Get one pipeline by id with its items grouped by stage (include_items=false for summary only).', array(
+            'id' => array('type' => 'integer'), 'include_items' => array('type' => 'boolean'),
+        ), false, array('id'));
+        $tools[] = $this->tool('pipeline_create', 'Create a pipeline inside a RISE project (a pipeline cannot exist without a project).', array(
+            'rise_project_id' => array('type' => 'integer'), 'name' => array('type' => 'string'),
+            'description' => array('type' => 'string'), 'color' => array('type' => 'string'),
+        ), true, array('rise_project_id', 'name'));
+        $tools[] = $this->tool('pipeline_update', 'Update a pipeline by id (name, description, color, visibility inherit/restricted; only given fields change).', array(
+            'id' => array('type' => 'integer'), 'name' => array('type' => 'string'),
+            'description' => array('type' => 'string'), 'color' => array('type' => 'string'),
+            'visibility' => array('type' => 'string'),
+        ), true, array('id'));
+        $tools[] = $this->tool('pipeline_delete', 'Delete a pipeline and its items (soft delete, restorable with pipeline_restore). Requires confirm=true.', array(
+            'id' => array('type' => 'integer'), 'confirm' => array('type' => 'boolean', 'description' => 'Must be true'),
+        ), true, array('id', 'confirm'));
+        $tools[] = $this->tool('pipeline_restore', 'Restore a soft-deleted pipeline with all its items and permissions.', array(
+            'id' => array('type' => 'integer'),
+        ), true, array('id'));
+        $itemProps = array(
+            'stage' => array('type' => 'string', 'description' => $stageDesc),
+            'title' => array('type' => 'string'), 'description' => array('type' => 'string'),
+            'version' => array('type' => 'string', 'description' => 'v1, v2, later or empty'),
+            'selected' => array('type' => 'boolean'),
+            'assignee_id' => array('type' => 'integer', 'description' => 'RISE project member user id, 0 = unassigned'),
+            'status' => array('type' => 'string', 'description' => 'todo, in_progress, review or done'),
+            'sort_order' => array('type' => 'integer'),
+        );
+        $tools[] = $this->tool('pipeline_item_list', 'List items of a pipeline, optionally one stage.', array(
+            'pipeline_id' => array('type' => 'integer'), 'stage' => array('type' => 'string', 'description' => $stageDesc),
+        ), false, array('pipeline_id'));
+        $tools[] = $this->tool('pipeline_item_create', 'Add an item (idea/feature/ui/database/frontend/backend) to a pipeline.', array_merge(array('pipeline_id' => array('type' => 'integer')), $itemProps), true, array('pipeline_id', 'stage', 'title'));
+        $tools[] = $this->tool('pipeline_item_update', 'Update a pipeline item by id (only given fields change).', array_merge(array('id' => array('type' => 'integer')), $itemProps), true, array('id'));
+        $tools[] = $this->tool('pipeline_item_delete', 'Delete a pipeline item (soft delete). Requires confirm=true.', array(
+            'id' => array('type' => 'integer'), 'confirm' => array('type' => 'boolean', 'description' => 'Must be true'),
+        ), true, array('id', 'confirm'));
+        $tools[] = $this->tool('pipeline_convert_feature', 'Convert an Idea item to a linked Feature item (deduped; the idea stays).', array(
+            'item_id' => array('type' => 'integer'),
+        ), true, array('item_id'));
+        $tools[] = $this->tool('pipeline_convert_task', 'Convert a Feature item to a real RISE Task in the pipeline\'s project (deduped).', array(
+            'item_id' => array('type' => 'integer'),
+        ), true, array('item_id'));
+
+        // Brainstorming plugin tools (Excalidraw boards inside a RISE project)
+        $tools[] = $this->tool('brainstorm_board_list', 'Brainstorming plugin: list boards, optionally for one RISE project (project_id). Content not included.', array(
+            'project_id' => array('type' => 'integer'), 'include_deleted' => array('type' => 'boolean'),
+        ), false);
+        $tools[] = $this->tool('brainstorm_board_get', 'Get one brainstorming board by id. include_content=true returns the Excalidraw elements JSON.', array(
+            'id' => array('type' => 'integer'), 'include_content' => array('type' => 'boolean'),
+        ), false, array('id'));
+        $tools[] = $this->tool('brainstorm_board_create', 'Create a brainstorming board in a RISE project. Optional content = Excalidraw elements JSON array string.', array(
+            'project_id' => array('type' => 'integer'), 'title' => array('type' => 'string'),
+            'content' => array('type' => 'string', 'description' => 'Excalidraw elements JSON array'),
+        ), true, array('project_id', 'title'));
+        $tools[] = $this->tool('brainstorm_board_update', 'Update a brainstorming board: title and/or content (Excalidraw elements JSON array string; replaces board content).', array(
+            'id' => array('type' => 'integer'), 'title' => array('type' => 'string'),
+            'content' => array('type' => 'string', 'description' => 'Excalidraw elements JSON array'),
+        ), true, array('id'));
+        $tools[] = $this->tool('brainstorm_board_delete', 'Delete a brainstorming board (soft delete, restorable). Requires confirm=true.', array(
+            'id' => array('type' => 'integer'), 'confirm' => array('type' => 'boolean', 'description' => 'Must be true'),
+        ), true, array('id', 'confirm'));
+        $tools[] = $this->tool('brainstorm_board_restore', 'Restore a soft-deleted brainstorming board.', array(
+            'id' => array('type' => 'integer'),
+        ), true, array('id'));
+
         $tools[] = $this->tool('ticket_reply', 'Add a reply/comment to a ticket.', array(
             'ticket_id' => array('type' => 'integer'),
             'description' => array('type' => 'string'),
@@ -275,6 +345,12 @@ class CrmTools {
         }
         if ($name === 'team_member_delete') {
             return $this->teamMemberDelete($args, $user);
+        }
+        if (strpos($name, 'pipeline_') === 0) {
+            return $this->pipelineTool($name, $args, $user);
+        }
+        if (strpos($name, 'brainstorm_') === 0) {
+            return $this->brainstormTool($name, $args, $user);
         }
         if (strpos($name, 'roadmap_') === 0) {
             return $this->roadmapTool($name, $args);
@@ -492,6 +568,350 @@ class CrmTools {
             if (!$data) throw new \InvalidArgumentException('No updatable fields given');
             $this->db->table($deptTable)->where('id', $id)->update($data);
             return array('id' => $id, 'updated' => true);
+        }
+        throw new \InvalidArgumentException('Unknown tool: ' . $name);
+    }
+
+
+    // ---- Project Pipeline + Brainstorming plugin tools ------------------
+    // Reads/writes those plugins' tables directly (like roadmap tools);
+    // each plugin must be installed/activated first. Deletes are soft and
+    // restorable; conversion dedupes exactly like the plugin UI.
+
+    private function pluginTables($names, $plugin) {
+        $out = array();
+        foreach ($names as $n) {
+            $out[] = $this->table($n);
+            if (!$this->db->tableExists($out[count($out) - 1])) {
+                throw new \RuntimeException($plugin . ' plugin is not installed yet; install/activate it from Settings > Plugins first.');
+            }
+        }
+        return $out;
+    }
+
+    private function riseProjectRow($id) {
+        return $this->db->table($this->table('projects'))->select('id,title,created_by')
+            ->where('id', (int) $id)->where('deleted', 0)->get()->getRow();
+    }
+
+    private function projectMemberIds($riseProjectId) {
+        $ids = array();
+        foreach ($this->db->table($this->table('project_members'))
+                     ->where('project_id', (int) $riseProjectId)->where('deleted', 0)->get()->getResult() as $r) {
+            $ids[] = (int) $r->user_id;
+        }
+        $p = $this->riseProjectRow($riseProjectId);
+        if ($p && !empty($p->created_by)) $ids[] = (int) $p->created_by;
+        return array_values(array_unique(array_filter($ids)));
+    }
+
+    private function pipelineRow($p, $itemsTable) {
+        $items = $this->db->table($itemsTable)->where('project_id', (int) $p->id)
+            ->where('deleted', (int) $p->deleted ? 1 : 0)->orderBy('sort_order')->orderBy('id')->get()->getResult();
+        $byStage = array('idea' => 0, 'feature' => 0, 'ui' => 0, 'database' => 0, 'frontend' => 0, 'backend' => 0);
+        $done = 0;
+        foreach ($items as $x) {
+            if (isset($byStage[$x->stage])) $byStage[$x->stage]++;
+            if ($x->status === 'done') $done++;
+        }
+        $rp = !empty($p->linked_project_id) ? $this->riseProjectRow($p->linked_project_id) : null;
+        return array('id' => (int) $p->id, 'name' => $p->name, 'slug' => $p->slug,
+            'description' => $p->description, 'color' => $p->color, 'visibility' => $p->visibility,
+            'rise_project_id' => (int) $p->linked_project_id, 'rise_project_title' => $rp ? $rp->title : '',
+            'deleted' => (int) $p->deleted, 'total_items' => count($items), 'done_items' => $done,
+            'items_by_stage' => $byStage, '_items' => $items);
+    }
+
+    private function pipelineItemRow($x) {
+        return array('id' => (int) $x->id, 'pipeline_id' => (int) $x->project_id, 'stage' => $x->stage,
+            'title' => $x->title, 'description' => $x->description, 'version' => $x->version,
+            'selected' => (int) $x->selected, 'assignee_id' => (int) $x->assignee_id, 'status' => $x->status,
+            'sort_order' => (int) $x->sort_order, 'converted_from_id' => (int) $x->converted_from_id,
+            'converted_task_id' => (int) $x->converted_task_id, 'created_by' => (int) $x->created_by);
+    }
+
+    private function pipelineTool($name, array $args, $user) {
+        list($pTable, $iTable) = $this->pluginTables(
+            array('project_pipeline_projects', 'project_pipeline_items'), 'Project Pipeline');
+        $stages = array('idea', 'feature', 'ui', 'database', 'frontend', 'backend');
+        $statuses = array('todo', 'in_progress', 'review', 'done');
+
+        if ($name === 'pipeline_list') {
+            $q = $this->db->table($pTable);
+            if (empty($args['include_deleted'])) $q->where('deleted', 0);
+            if (!empty($args['rise_project_id'])) $q->where('linked_project_id', (int) $args['rise_project_id']);
+            $out = array();
+            foreach ($q->orderBy('id')->get()->getResult() as $p) {
+                $row = $this->pipelineRow($p, $iTable);
+                unset($row['_items']);
+                $out[] = $row;
+            }
+            return array('pipelines' => $out);
+        }
+        if ($name === 'pipeline_create') {
+            $riseId = isset($args['rise_project_id']) ? (int) $args['rise_project_id'] : 0;
+            if (!$riseId || !$this->riseProjectRow($riseId)) {
+                throw new \InvalidArgumentException('rise_project_id must be an existing RISE project; a pipeline cannot exist without a project');
+            }
+            $pname = trim((string) ($args['name'] ?? ''));
+            if ($pname === '') throw new \InvalidArgumentException('name is required');
+            $slug = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($pname)), '-') ?: 'pipeline';
+            $base = $slug; $n = 2;
+            while ($this->db->table($pTable)->where('slug', $slug)->countAllResults() > 0) $slug = $base . '-' . $n++;
+            $this->db->table($pTable)->insert(array('name' => $pname, 'slug' => $slug,
+                'description' => trim((string) ($args['description'] ?? '')),
+                'color' => trim((string) ($args['color'] ?? '')) ?: '#0000FE', 'visibility' => 'inherit',
+                'linked_project_id' => $riseId, 'deleted' => 0,
+                'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')));
+            return array('id' => (int) $this->db->insertID(), 'slug' => $slug, 'created' => true);
+        }
+
+        // All remaining pipeline tools act on an existing pipeline/item.
+        $pipeline = null;
+        if (in_array($name, array('pipeline_get', 'pipeline_update', 'pipeline_delete', 'pipeline_restore', 'pipeline_item_list', 'pipeline_item_create'), true)) {
+            $id = (int) ($args['id'] ?? $args['pipeline_id'] ?? 0);
+            if (!$id) throw new \InvalidArgumentException('id/pipeline_id is required');
+            $q = $this->db->table($pTable)->where('id', $id);
+            if ($name !== 'pipeline_restore' && $name !== 'pipeline_get') $q->where('deleted', 0);
+            $pipeline = $q->get()->getRow();
+            if (!$pipeline) throw new \RuntimeException('Pipeline #' . $id . ' not found');
+        }
+
+        if ($name === 'pipeline_get') {
+            $row = $this->pipelineRow($pipeline, $iTable);
+            $items = $row['_items']; unset($row['_items']);
+            if (!isset($args['include_items']) || $args['include_items']) {
+                $row['items'] = array();
+                foreach ($stages as $s) $row['items'][$s] = array();
+                foreach ($items as $x) $row['items'][$x->stage][] = $this->pipelineItemRow($x);
+            }
+            return $row;
+        }
+        if ($name === 'pipeline_update') {
+            $data = array();
+            foreach (array('name', 'description', 'color') as $f) {
+                if (array_key_exists($f, $args) && $args[$f] !== null) $data[$f] = trim((string) $args[$f]);
+            }
+            if (isset($data['name']) && $data['name'] === '') throw new \InvalidArgumentException('name must not be empty');
+            if (array_key_exists('visibility', $args)) {
+                if (!in_array($args['visibility'], array('inherit', 'restricted'), true)) {
+                    throw new \InvalidArgumentException('visibility must be inherit or restricted');
+                }
+                $data['visibility'] = $args['visibility'];
+            }
+            if (!$data) throw new \InvalidArgumentException('No updatable fields given');
+            $data['updated_at'] = date('Y-m-d H:i:s');
+            $this->db->table($pTable)->where('id', (int) $pipeline->id)->update($data);
+            return array('id' => (int) $pipeline->id, 'updated' => true);
+        }
+        if ($name === 'pipeline_delete') {
+            if (empty($args['confirm'])) throw new \InvalidArgumentException('confirm=true is required to delete a pipeline');
+            $this->db->table($iTable)->where('project_id', (int) $pipeline->id)->update(array('deleted' => 1));
+            $this->db->table($pTable)->where('id', (int) $pipeline->id)
+                ->update(array('deleted' => 1, 'updated_at' => date('Y-m-d H:i:s')));
+            return array('id' => (int) $pipeline->id, 'deleted' => true, 'restorable' => true);
+        }
+        if ($name === 'pipeline_restore') {
+            if (!(int) $pipeline->deleted) return array('id' => (int) $pipeline->id, 'restored' => false, 'note' => 'Pipeline is not deleted');
+            $this->db->table($iTable)->where('project_id', (int) $pipeline->id)->update(array('deleted' => 0));
+            $this->db->table($pTable)->where('id', (int) $pipeline->id)
+                ->update(array('deleted' => 0, 'updated_at' => date('Y-m-d H:i:s')));
+            $row = $this->pipelineRow($this->db->table($pTable)->where('id', (int) $pipeline->id)->get()->getRow(), $iTable);
+            unset($row['_items']);
+            $row['restored'] = true;
+            return $row;
+        }
+        if ($name === 'pipeline_item_list') {
+            $q = $this->db->table($iTable)->where('project_id', (int) $pipeline->id)->where('deleted', 0);
+            if (!empty($args['stage'])) {
+                if (!in_array($args['stage'], $stages, true)) throw new \InvalidArgumentException('stage must be one of: ' . implode(', ', $stages));
+                $q->where('stage', $args['stage']);
+            }
+            $out = array();
+            foreach ($q->orderBy('sort_order')->orderBy('id')->get()->getResult() as $x) $out[] = $this->pipelineItemRow($x);
+            return array('pipeline_id' => (int) $pipeline->id, 'items' => $out);
+        }
+        if ($name === 'pipeline_item_create' || $name === 'pipeline_item_update') {
+            $existing = null;
+            if ($name === 'pipeline_item_update') {
+                $id = (int) ($args['id'] ?? 0);
+                if (!$id) throw new \InvalidArgumentException('id is required');
+                $existing = $this->db->table($iTable)->where('id', $id)->where('deleted', 0)->get()->getRow();
+                if (!$existing) throw new \RuntimeException('Pipeline item #' . $id . ' not found');
+                $pipeline = $this->db->table($pTable)->where('id', (int) $existing->project_id)->where('deleted', 0)->get()->getRow();
+                if (!$pipeline) throw new \RuntimeException('Pipeline for item #' . $id . ' not found');
+            }
+            $data = array();
+            if (array_key_exists('stage', $args)) {
+                if (!in_array($args['stage'], $stages, true)) throw new \InvalidArgumentException('stage must be one of: ' . implode(', ', $stages));
+                $data['stage'] = $args['stage'];
+            }
+            foreach (array('title', 'description') as $f) {
+                if (array_key_exists($f, $args) && $args[$f] !== null) $data[$f] = trim((string) $args[$f]);
+            }
+            if (array_key_exists('version', $args)) {
+                if (!in_array($args['version'], array('', 'v1', 'v2', 'later'), true)) throw new \InvalidArgumentException('version must be v1, v2, later or empty');
+                $data['version'] = $args['version'];
+            }
+            if (array_key_exists('status', $args)) {
+                if (!in_array($args['status'], $statuses, true)) throw new \InvalidArgumentException('status must be one of: ' . implode(', ', $statuses));
+                $data['status'] = $args['status'];
+            }
+            if (array_key_exists('selected', $args)) $data['selected'] = $args['selected'] ? 1 : 0;
+            if (array_key_exists('sort_order', $args)) $data['sort_order'] = (int) $args['sort_order'];
+            if (array_key_exists('assignee_id', $args)) {
+                $assignee = (int) $args['assignee_id'];
+                if ($assignee && !in_array($assignee, $this->projectMemberIds($pipeline->linked_project_id), true)) {
+                    throw new \InvalidArgumentException('assignee_id must be a member of the RISE project (or 0 for unassigned)');
+                }
+                $data['assignee_id'] = $assignee;
+            }
+            $data['updated_at'] = date('Y-m-d H:i:s');
+            if ($name === 'pipeline_item_create') {
+                if (empty($data['stage']) || empty($data['title'])) throw new \InvalidArgumentException('stage and title are required');
+                $data += array('version' => '', 'selected' => 1, 'assignee_id' => 0, 'status' => 'todo', 'sort_order' => 0);
+                $data['project_id'] = (int) $pipeline->id;
+                $data['converted_from_id'] = 0; $data['converted_task_id'] = 0;
+                $data['created_by'] = (int) $user->id; $data['deleted'] = 0;
+                $data['created_at'] = date('Y-m-d H:i:s');
+                $this->db->table($iTable)->insert($data);
+                return array('id' => (int) $this->db->insertID(), 'created' => true);
+            }
+            if (isset($data['title']) && $data['title'] === '') throw new \InvalidArgumentException('title must not be empty');
+            $this->db->table($iTable)->where('id', (int) $existing->id)->update($data);
+            return array('id' => (int) $existing->id, 'updated' => true);
+        }
+        if ($name === 'pipeline_item_delete' || $name === 'pipeline_convert_feature' || $name === 'pipeline_convert_task') {
+            $id = (int) ($args['id'] ?? $args['item_id'] ?? 0);
+            if (!$id) throw new \InvalidArgumentException('item id is required');
+            $item = $this->db->table($iTable)->where('id', $id)->where('deleted', 0)->get()->getRow();
+            if (!$item) throw new \RuntimeException('Pipeline item #' . $id . ' not found');
+            if ($name === 'pipeline_item_delete') {
+                if (empty($args['confirm'])) throw new \InvalidArgumentException('confirm=true is required to delete a pipeline item');
+                $this->db->table($iTable)->where('id', $id)->update(array('deleted' => 1));
+                return array('id' => $id, 'deleted' => true);
+            }
+            $pipeline = $this->db->table($pTable)->where('id', (int) $item->project_id)->where('deleted', 0)->get()->getRow();
+            if (!$pipeline) throw new \RuntimeException('Pipeline for item #' . $id . ' not found');
+            $memberIds = $this->projectMemberIds($pipeline->linked_project_id);
+            $assignee = in_array((int) $item->assignee_id, $memberIds, true) ? (int) $item->assignee_id : 0;
+            if ($name === 'pipeline_convert_feature') {
+                if ($item->stage !== 'idea') throw new \InvalidArgumentException('Only an Idea item can be converted to a Feature');
+                $existing = $this->db->table($iTable)->where('converted_from_id', $id)
+                    ->where('stage', 'feature')->where('deleted', 0)->get()->getRow();
+                if ($existing) return array('result' => 'already', 'feature' => $this->pipelineItemRow($existing));
+                $this->db->table($iTable)->insert(array('project_id' => (int) $item->project_id, 'stage' => 'feature',
+                    'title' => $item->title, 'description' => $item->description, 'version' => '', 'selected' => 1,
+                    'assignee_id' => $assignee, 'status' => 'todo', 'sort_order' => 0,
+                    'converted_from_id' => $id, 'converted_task_id' => 0, 'created_by' => (int) $user->id,
+                    'deleted' => 0, 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')));
+                $new = $this->db->table($iTable)->where('id', (int) $this->db->insertID())->get()->getRow();
+                return array('result' => 'created', 'feature' => $this->pipelineItemRow($new));
+            }
+            // pipeline_convert_task
+            if ($item->stage !== 'feature') throw new \InvalidArgumentException('Only a Feature item can be converted to a Task');
+            if (!empty($item->converted_task_id)) {
+                $task = $this->db->table($this->table('tasks'))->where('id', (int) $item->converted_task_id)
+                    ->where('deleted', 0)->get()->getRow();
+                if ($task) return array('result' => 'already', 'task_id' => (int) $task->id, 'title' => $task->title);
+            }
+            if (empty($pipeline->linked_project_id) || !$this->riseProjectRow($pipeline->linked_project_id)) {
+                throw new \RuntimeException('This pipeline has no RISE project; attach it to a project first');
+            }
+            $statusId = 1;
+            $st = $this->db->table($this->table('task_status'))->where('key_name', 'to_do')->where('deleted', 0)->get()->getRow();
+            if ($st) $statusId = (int) $st->id;
+            $desc = trim((string) $item->description);
+            $desc .= ($desc ? "\n\n" : '') . 'Created from Project Pipeline feature: ' . $item->title;
+            $this->db->table($this->table('tasks'))->insert(array(
+                'title' => $item->title, 'description' => $desc, 'project_id' => (int) $pipeline->linked_project_id,
+                'milestone_id' => 0, 'assigned_to' => $assignee, 'status' => 'to_do', 'status_id' => $statusId,
+                'priority_id' => 0, 'points' => 1, 'labels' => '', 'collaborators' => '', 'blocking' => '', 'blocked_by' => '',
+                'parent_task_id' => 0, 'ticket_id' => 0, 'context' => 'project', 'created_by' => (int) $user->id,
+                'created_date' => date('Y-m-d'), 'deleted' => 0));
+            $taskId = (int) $this->db->insertID();
+            $this->db->table($iTable)->where('id', $id)
+                ->update(array('converted_task_id' => $taskId, 'updated_at' => date('Y-m-d H:i:s')));
+            return array('result' => 'created', 'task_id' => $taskId, 'title' => $item->title,
+                'rise_project_id' => (int) $pipeline->linked_project_id);
+        }
+        throw new \InvalidArgumentException('Unknown tool: ' . $name);
+    }
+
+    private function brainstormTool($name, array $args, $user) {
+        list($bTable) = $this->pluginTables(array('brainstorming_boards'), 'Brainstorming');
+        $validContent = function ($content) {
+            $decoded = json_decode((string) $content, true);
+            if (!is_array($decoded)) {
+                throw new \InvalidArgumentException('content must be an Excalidraw elements JSON array string');
+            }
+            return json_encode($decoded);
+        };
+        $row = function ($b, $withContent) {
+            $rp = $this->riseProjectRow($b->project_id);
+            $out = array('id' => (int) $b->id, 'project_id' => (int) $b->project_id,
+                'project_title' => $rp ? $rp->title : '', 'title' => $b->title,
+                'created_by' => (int) $b->created_by, 'updated_by' => (int) $b->updated_by,
+                'deleted' => (int) $b->deleted, 'created_at' => $b->created_at, 'updated_at' => $b->updated_at,
+                'content_bytes' => strlen((string) $b->content));
+            if ($withContent) $out['content'] = $b->content;
+            return $out;
+        };
+        if ($name === 'brainstorm_board_list') {
+            $q = $this->db->table($bTable);
+            if (empty($args['include_deleted'])) $q->where('deleted', 0);
+            if (!empty($args['project_id'])) $q->where('project_id', (int) $args['project_id']);
+            $out = array();
+            foreach ($q->orderBy('updated_at', 'DESC')->get()->getResult() as $b) $out[] = $row($b, false);
+            return array('boards' => $out);
+        }
+        if ($name === 'brainstorm_board_create') {
+            $projectId = (int) ($args['project_id'] ?? 0);
+            if (!$projectId || !$this->riseProjectRow($projectId)) {
+                throw new \InvalidArgumentException('project_id must be an existing RISE project');
+            }
+            $title = trim((string) ($args['title'] ?? ''));
+            if ($title === '') throw new \InvalidArgumentException('title is required');
+            $content = array_key_exists('content', $args) && $args['content'] !== null && $args['content'] !== ''
+                ? $validContent($args['content']) : '[]';
+            $this->db->table($bTable)->insert(array('project_id' => $projectId, 'title' => $title,
+                'content' => $content, 'created_by' => (int) $user->id, 'updated_by' => (int) $user->id,
+                'deleted' => 0, 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')));
+            return array('id' => (int) $this->db->insertID(), 'created' => true);
+        }
+        $id = (int) ($args['id'] ?? 0);
+        if (!$id) throw new \InvalidArgumentException('id is required');
+        $q = $this->db->table($bTable)->where('id', $id);
+        if ($name !== 'brainstorm_board_restore' && $name !== 'brainstorm_board_get') $q->where('deleted', 0);
+        $board = $q->get()->getRow();
+        if (!$board) throw new \RuntimeException('Brainstorming board #' . $id . ' not found');
+        if ($name === 'brainstorm_board_get') {
+            return $row($board, !empty($args['include_content']));
+        }
+        if ($name === 'brainstorm_board_update') {
+            $data = array('updated_by' => (int) $user->id, 'updated_at' => date('Y-m-d H:i:s'));
+            if (array_key_exists('title', $args) && $args['title'] !== null) {
+                $data['title'] = trim((string) $args['title']);
+                if ($data['title'] === '') throw new \InvalidArgumentException('title must not be empty');
+            }
+            if (array_key_exists('content', $args) && $args['content'] !== null) {
+                $data['content'] = $validContent($args['content']);
+            }
+            if (!isset($data['title']) && !isset($data['content'])) {
+                throw new \InvalidArgumentException('Give title and/or content to update');
+            }
+            $this->db->table($bTable)->where('id', $id)->update($data);
+            return array('id' => $id, 'updated' => true);
+        }
+        if ($name === 'brainstorm_board_delete') {
+            if (empty($args['confirm'])) throw new \InvalidArgumentException('confirm=true is required to delete a board');
+            $this->db->table($bTable)->where('id', $id)->update(array('deleted' => 1, 'updated_at' => date('Y-m-d H:i:s')));
+            return array('id' => $id, 'deleted' => true, 'restorable' => true);
+        }
+        if ($name === 'brainstorm_board_restore') {
+            if (!(int) $board->deleted) return array('id' => $id, 'restored' => false, 'note' => 'Board is not deleted');
+            $this->db->table($bTable)->where('id', $id)->update(array('deleted' => 0, 'updated_at' => date('Y-m-d H:i:s')));
+            return array('id' => $id, 'restored' => true);
         }
         throw new \InvalidArgumentException('Unknown tool: ' . $name);
     }

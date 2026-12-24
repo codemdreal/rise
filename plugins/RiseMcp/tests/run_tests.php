@@ -297,5 +297,25 @@ foreach (array(array('nope' => '1'), array('can_create_tasks' => 'yes'), array('
 $spec = CrmTools::permissionSpec();
 check('permission spec covers admin+delete keys', isset($spec['can_manage_all_kinds_of_settings'], $spec['can_delete_projects'], $spec['invoice']));
 
+// --- pipeline + brainstorming tool definitions (v1.2.0) ---
+$defs = (new ReflectionClass(CrmTools::class))->newInstanceWithoutConstructor()->definitions();
+$names = array_column($defs, 'name');
+check('tool names unique', count(array_unique($names)) === count($names));
+foreach (array('pipeline_list','pipeline_get','pipeline_create','pipeline_update','pipeline_delete','pipeline_restore',
+    'pipeline_item_list','pipeline_item_create','pipeline_item_update','pipeline_item_delete',
+    'pipeline_convert_feature','pipeline_convert_task',
+    'brainstorm_board_list','brainstorm_board_get','brainstorm_board_create','brainstorm_board_update',
+    'brainstorm_board_delete','brainstorm_board_restore') as $toolName) {
+    check("tool defined: $toolName", in_array($toolName, $names, true));
+}
+$byName = array();
+foreach ($defs as $d) $byName[$d['name']] = $d;
+check('pipeline_list is read', empty($byName['pipeline_list']['write']));
+check('pipeline_delete is write + confirm required',
+    !empty($byName['pipeline_delete']['write'])
+    && in_array('confirm', $byName['pipeline_delete']['inputSchema']['required'], true));
+check('brainstorm_board_delete confirm required',
+    in_array('confirm', $byName['brainstorm_board_delete']['inputSchema']['required'], true));
+
 echo $failures === 0 ? "\nALL TESTS PASSED\n" : "\n$failures TEST(S) FAILED\n";
 exit($failures === 0 ? 0 : 1);

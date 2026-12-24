@@ -3,7 +3,7 @@
 Plugin Name: Rise MCP
 Plugin URL: https://intern.digi5.net/mcp_settings
 Description: Model Context Protocol (MCP) server for Rise CRM. Connect AI clients by pasting the /mcp URL and approving (OAuth 2.1), or with admin-only bearer tokens. Read/read-write scopes, optional admin allowlist and audit log.
-Version: 1.1.0
+Version: 1.2.0
 Requires at least: 3.0
 Author: DIGI5 LTD
 Author URL: https://digi5.net

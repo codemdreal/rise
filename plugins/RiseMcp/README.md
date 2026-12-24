@@ -132,3 +132,11 @@ Lists accept `search`, `limit` (max 100) and `offset`.
 
 `php plugins/RiseMcp/tests/run_tests.php` runs the standalone dispatch /
 auth / scope / OAuth test harness (no database needed).
+
+## v1.2.0 — Project Pipeline + Brainstorming tools
+
+18 new tools (66 total): pipeline_list/get/create/update/delete/restore,
+pipeline_item_list/create/update/delete, pipeline_convert_feature,
+pipeline_convert_task, brainstorm_board_list/get/create/update/delete/restore
+(board content = Excalidraw elements JSON). Deletes are soft and restorable
+and require confirm=true. Admin-only OAuth unchanged.
