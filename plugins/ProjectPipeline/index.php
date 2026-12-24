@@ -3,7 +3,7 @@
 Plugin Name: Project Pipeline
 Plugin URL: https://intern.digi5.net/project_pipeline
 Description: Project board for developer and DevOps interns: Idea, Features picked by version (v1/v2), UI Mockup, Database Design, Frontend and Backend tasks, each with assignee and status. Pipeline projects link to RISE Projects and appear as a Pipeline tab inside the project page. Admin controls plugin access and per-project visibility by role or person.
-Version: 1.1.0
+Version: 1.2.0
 Requires at least: 3.0
 Author: DIGI5 LTD
 Author URL: https://digi5.net

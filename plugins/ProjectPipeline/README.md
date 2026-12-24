@@ -18,3 +18,19 @@ Pipeline projects can link to a RISE Project (`linked_project_id`, selector in A
 Linked pipeline appears as a **Project Pipeline tab inside the RISE project page**
 (`app_filter_team_members_project_details_tab` -> `project_pipeline/tab/<id>`), and the board
 links back to the RISE project. AI Tutor auto-links to RISE project 4; others auto-link on exact title match.
+
+## v1.2.0 — View / Edit / Supervise levels + conversion
+Permission levels per role/person, at plugin level (restricted mode, or a
+default level for all team members) and per project (inherit or restricted
+with its own levels). A person's level beats their role level. Admin =
+Supervise.
+- View only: see the board, no add/edit/convert controls (server-enforced).
+- Edit: add/edit items and convert; new items start To Do, assigned to the
+  creator. Cannot change status/assignee/selection or delete.
+- Supervise: everything Edit can, plus status, assignee, selection, delete.
+The project-page tab is now fully usable (add/edit/convert inline), not
+read-only. Conversion: Idea -> Feature (linked, deduped, origin badge) and
+Feature -> real RISE Task in the linked project (deduped via
+converted_task_id, task link badge). Convert requires Edit or above.
+Existing grants migrate to Edit; existing default (all staff) stays Edit
+until an admin changes the default level.
