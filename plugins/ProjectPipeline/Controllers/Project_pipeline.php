@@ -10,8 +10,15 @@ class Project_pipeline extends Security_Controller {
         $this->store=new Store();$this->store->ensureInstalled();
     }
     private function isAdmin(){return !empty($this->login_user->is_admin);}
-    private function flash($m){session()->setFlashdata('project_pipeline_message',$m);}
-    // return_to: "tab:<riseProjectId>" goes back to that project page, anything else to the board
+    // Toast message survives the redirect to the project page and is shown
+    // (and cleared) when the Pipeline tab content loads.
+    private function flash($m){session()->set('project_pipeline_message',$m);}
+    private function takeMessage(){
+        $m=session()->get('project_pipeline_message');
+        if($m)session()->remove('project_pipeline_message');
+        return $m;
+    }
+    // return_to: "tab:<riseProjectId>" goes back to that project page
     private function back(){
         $rt=(string)$this->request->getPost('return_to');
         if(preg_match('/^tab:(\d+)$/',$rt,$m))return redirect()->to(get_uri('projects/view/'.(int)$m[1]));
@@ -21,59 +28,102 @@ class Project_pipeline extends Security_Controller {
         $staff=array();foreach($this->store->staff() as $u)$staff[(int)$u->id]=trim($u->first_name.' '.$u->last_name);
         return $staff;
     }
+    // Standalone page: pipelines no longer live here. Notice for everyone,
+    // plus an admin rescue list for legacy pipelines with no RISE project.
     public function index(){
-        $base=array('is_admin'=>$this->isAdmin(),'login_user'=>$this->login_user,
-            'message'=>session()->getFlashdata('project_pipeline_message'));
-        if(!$this->store->canAccessPlugin($this->login_user))
-            return $this->template->rander('ProjectPipeline\Views\index',array_merge($base,array(
-                'denied'=>true,'projects'=>array())));
-        $projects=$this->store->projects($this->login_user);
-        $grants=array();foreach($projects as $p)$grants[(int)$p->id]=$this->store->grants($p->id);
-        return $this->template->rander('ProjectPipeline\Views\index',array_merge($base,array(
-            'denied'=>false,'projects'=>$projects,'staff'=>$this->staffMap(),'staff_list'=>$this->store->staff(),
+        return $this->template->rander('ProjectPipeline\Views\index',array(
+            'is_admin'=>$this->isAdmin(),'login_user'=>$this->login_user,
+            'message'=>$this->takeMessage(),
+            'unlinked'=>$this->isAdmin()?$this->store->unlinkedPipelines():array(),
+            'rise_projects'=>$this->isAdmin()?$this->store->riseProjects():array()));
+    }
+    // Tab inside the RISE project page: list this project's pipelines, open
+    // one to its board. $pipelineId preselects a board.
+    public function tab($riseProjectId=0,$pipelineId=0){
+        $riseProjectId=(int)$riseProjectId;$pipelineId=(int)$pipelineId;
+        $riseProject=$this->store->riseProject($riseProjectId);
+        $pipelines=$riseProject?$this->store->pipelinesForProject($riseProjectId,$this->login_user):array();
+        $pluginLevel=$this->store->pluginLevel($this->login_user);
+        $grants=array();foreach($pipelines as $p)$grants[(int)$p->id]=$this->store->grants($p->id);
+        $members=$riseProject?$this->store->projectMembers($riseProjectId):array();
+        foreach($pipelines as $p)$p->members=$members;
+        return view('ProjectPipeline\Views\tab',array(
+            'rise_project'=>$riseProject,'pipelines'=>$pipelines,'selected_id'=>$pipelineId,
+            'plugin_level'=>$pluginLevel,
+            'can_create'=>Store::creationPlan($riseProjectId,$pluginLevel)==='create',
+            'staff'=>$this->staffMap(),'staff_list'=>$this->store->staff(),
             'roles'=>$this->store->roles(),'grants'=>$grants,'levels'=>Store::$levels,
-            'plugin_grants'=>$this->store->grants(0),'rise_projects'=>$this->store->riseProjects(),
+            'plugin_grants'=>$this->store->grants(0),
             'access_mode'=>$this->store->setting('access_mode','all_staff'),
             'default_level'=>Store::validLevel($this->store->setting('default_level','edit'),'edit'),
-            'stages'=>Store::$stages,'statuses'=>Store::$statuses)));
-    }
-    // Tab inside the RISE project page (app_filter_team_members_project_details_tab)
-    public function tab($riseProjectId=0){
-        $riseProjectId=(int)$riseProjectId;
-        $data=array('rise_project'=>$this->store->riseProject($riseProjectId),'pipeline'=>null,'my_level'=>'none',
-            'staff'=>$this->staffMap(),'staff_list'=>$this->store->staff(),'levels'=>Store::$levels,
             'stages'=>Store::$stages,'statuses'=>Store::$statuses,'is_admin'=>$this->isAdmin(),
-            'login_user'=>$this->login_user,'message'=>session()->getFlashdata('project_pipeline_message'));
-        $pp=$this->store->projectByLinked($riseProjectId);
-        if($pp){
-            $level=$this->store->levelFor($pp,$this->login_user);
-            $data['my_level']=$level;
-            if($level!=='none'){$data['pipeline']=$this->store->withItems($pp);$data['pipeline']->my_level=$level;}
-        }
-        return view('ProjectPipeline\Views\tab',$data);
+            'login_user'=>$this->login_user,'message'=>$this->takeMessage()));
     }
-    public function save_project(){
-        if(!$this->isAdmin()){$this->flash('Only an admin can manage projects.');return $this->back();}
+    // Create a pipeline inside a RISE project. Without a project: impossible.
+    // Who may create: Edit or above at plugin level (admin is Supervise).
+    // View only cannot create.
+    public function create_pipeline(){
+        $riseProjectId=(int)$this->request->getPost('rise_project_id');
+        $level=$this->store->pluginLevel($this->login_user);
+        $plan=Store::creationPlan($riseProjectId,$level);
+        if($plan==='no_project'){
+            $this->flash('A pipeline belongs to a project. Open a project and create it in the Project Pipeline tab.');
+            return $this->back();
+        }
+        if($plan==='forbidden'){
+            $this->flash('You need Edit permission to create a pipeline. View only cannot create.');
+            return $this->back();
+        }
+        if(!$this->store->riseProject($riseProjectId)){
+            $this->flash('Project not found.');return $this->back();
+        }
         $name=trim((string)$this->request->getPost('name'));
-        if($name===''){$this->flash('Project name is required.');return $this->back();}
-        $this->store->saveProject((int)$this->request->getPost('id'),clean_data($name),
+        if($name===''){$this->flash('Pipeline name is required.');return $this->back();}
+        $id=$this->store->createPipeline($riseProjectId,clean_data($name),
+            clean_data(trim((string)$this->request->getPost('description'))),
+            clean_data(trim((string)$this->request->getPost('color'))));
+        $this->flash($id?'Pipeline created: '.$name:'Could not create the pipeline.');
+        return $this->back();
+    }
+    // Edit an existing pipeline (admin). Creation here is refused: pipelines
+    // are created inside a project tab only. The project link never changes.
+    public function save_project(){
+        if(!$this->isAdmin()){$this->flash('Only an admin can edit pipelines.');return $this->back();}
+        $id=(int)$this->request->getPost('id');
+        if(!$id){
+            $this->flash('A pipeline belongs to a project. Open a project and create it in the Project Pipeline tab.');
+            return $this->back();
+        }
+        $existing=$this->store->project($id);
+        if(!$existing){$this->flash('Pipeline not found.');return $this->back();}
+        $name=trim((string)$this->request->getPost('name'));
+        if($name===''){$this->flash('Pipeline name is required.');return $this->back();}
+        $this->store->saveProject($id,clean_data($name),
             clean_data(trim((string)$this->request->getPost('description'))),
             clean_data(trim((string)$this->request->getPost('color'))),
-            trim((string)$this->request->getPost('visibility')),(int)$this->request->getPost('linked_project_id'));
-        // permission levels are saved separately so editing a project never wipes them
-        $this->flash('Project saved.');return $this->back();
+            $existing->visibility,(int)$existing->linked_project_id);
+        $this->flash('Pipeline saved.');return $this->back();
     }
     public function delete_project(){
-        if(!$this->isAdmin()){$this->flash('Only an admin can delete projects.');return $this->back();}
+        if(!$this->isAdmin()){$this->flash('Only an admin can delete pipelines.');return $this->back();}
         $this->store->deleteProject((int)$this->request->getPost('id'));
-        $this->flash('Project deleted.');return $this->back();
+        $this->flash('Pipeline deleted.');return $this->back();
     }
-    // Level for a posted project, or null (with flash) when the user may not even view it
+    // Admin rescue: attach a legacy unlinked pipeline to a RISE project.
+    public function attach_pipeline(){
+        if(!$this->isAdmin()){$this->flash('Only an admin can attach pipelines.');return $this->back();}
+        $ok=$this->store->attachPipeline((int)$this->request->getPost('id'),
+            (int)$this->request->getPost('rise_project_id'));
+        $this->flash($ok?'Pipeline attached to the project. It now appears in that project\'s Project Pipeline tab.'
+            :'Could not attach: pick a valid project.');
+        return $this->back();
+    }
+    // Level for a posted pipeline, or null (with flash) when not even viewable
     private function projectAndLevel($projectId){
         $p=$this->store->project($projectId);
-        if(!$p){$this->flash('Project not found.');return null;}
+        if(!$p){$this->flash('Pipeline not found.');return null;}
         $level=$this->store->levelFor($p,$this->login_user);
-        if($level==='none'){$this->flash('You do not have access to that project. Ask an admin.');return null;}
+        if($level==='none'){$this->flash('You do not have access to that pipeline. Ask an admin.');return null;}
         return array($p,$level);
     }
     public function save_item(){
@@ -81,7 +131,7 @@ class Project_pipeline extends Security_Controller {
         if(!$found)return $this->back();
         list($project,$level)=$found;
         if(!Store::canDo($level,'add')){
-            $this->flash('You have View only access on this project, so you cannot add or edit items.');
+            $this->flash('You have View only access on this pipeline, so you cannot add or edit items.');
             return $this->back();
         }
         $title=trim((string)$this->request->getPost('title'));
@@ -89,18 +139,22 @@ class Project_pipeline extends Security_Controller {
         $id=(int)$this->request->getPost('id');
         $existing=$id?$this->store->item($id):null;
         if($id&&(!$existing||(int)$existing->project_id!==(int)$project->id)){
-            $this->flash('Item not found in this project.');return $this->back();
+            $this->flash('Item not found in this pipeline.');return $this->back();
         }
+        $memberIds=$this->store->projectMemberIds($project->linked_project_id);
         if(Store::canDo($level,'status')){
-            // Supervise/admin: status, assignee and selection are theirs to change
             $status=trim((string)$this->request->getPost('status'));
             $assignee=(int)$this->request->getPost('assignee_id');
             $selected=$this->request->getPost('selected')?1:0;
+            if(!Store::assigneeAllowed($assignee,$memberIds)){
+                $this->flash('Only members of this RISE project can be assigned. Add them to the project first.');
+                return $this->back();
+            }
         }else{
-            // Edit: content only. Status/assignee/selection are preserved (new items start
-            // as To Do, assigned to the person who added them, included in the plan).
             $status=$existing?$existing->status:'todo';
-            $assignee=$existing?(int)$existing->assignee_id:(int)$this->login_user->id;
+            // New items go to the creator only when they are a project member.
+            $assignee=$existing?(int)$existing->assignee_id
+                :(Store::assigneeAllowed($this->login_user->id,$memberIds)?(int)$this->login_user->id:0);
             $selected=$existing?(int)$existing->selected:1;
         }
         $this->store->saveItem($id,(int)$project->id,
@@ -122,7 +176,8 @@ class Project_pipeline extends Security_Controller {
         $this->store->deleteItem((int)$item->id);
         $this->flash('Item deleted.');return $this->back();
     }
-    // Idea -> Feature and Feature -> RISE Task. Convert permission = Edit or above.
+    // Idea -> Feature and Feature -> RISE Task (task in the same project the
+    // pipeline belongs to). Convert permission = Edit or above.
     public function convert_feature(){return $this->convert('feature');}
     public function convert_task(){return $this->convert('task');}
     private function convert($target){
@@ -144,7 +199,7 @@ class Project_pipeline extends Security_Controller {
             $r=$this->store->convertFeatureToTask($item,$project,(int)$this->login_user->id);
             if($r['result']==='create')$this->flash('RISE Task created: #'.(int)$r['task']->id.' '.$r['task']->title);
             elseif($r['result']==='already')$this->flash('Already converted to RISE Task #'.(int)$r['task']->id.': '.$r['task']->title);
-            elseif($r['result']==='no_linked_project')$this->flash('Link this pipeline to a RISE project first, then convert to Task.');
+            elseif($r['result']==='no_linked_project')$this->flash('This pipeline has no project yet. An admin must attach it to a project first.');
             else $this->flash('Only a Feature item can be converted to a Task.');
         }
         return $this->back();
@@ -155,8 +210,9 @@ class Project_pipeline extends Security_Controller {
             $out[(int)$id]=Store::validLevel(trim((string)$level));
         return $out;
     }
+    // Plugin-wide permissions: admin only (Permissions popup, admin section).
     public function save_permissions(){
-        if(!$this->isAdmin()){$this->flash('Only an admin can manage permissions.');return $this->back();}
+        if(!$this->isAdmin()){$this->flash('Only an admin can manage plugin permissions.');return $this->back();}
         $mode=trim((string)$this->request->getPost('access_mode'));
         if(!in_array($mode,array('all_staff','restricted'),true))$mode='all_staff';
         $this->store->setSetting('access_mode',$mode);
@@ -166,15 +222,26 @@ class Project_pipeline extends Security_Controller {
         $this->store->setGrantLevels(0,$this->postedLevels('role_level'),$this->postedLevels('user_level'));
         $this->flash('Plugin permissions saved.');return $this->back();
     }
+    // Per-pipeline permissions (Permissions popup): admin, or a Supervisor of
+    // this pipeline (someone an admin gave Supervise). Edit/View cannot.
     public function save_project_permissions(){
-        if(!$this->isAdmin()){$this->flash('Only an admin can manage permissions.');return $this->back();}
         $project=$this->store->project((int)$this->request->getPost('project_id'));
-        if(!$project){$this->flash('Project not found.');return $this->back();}
+        if(!$project){$this->flash('Pipeline not found.');return $this->back();}
+        $level=$this->store->levelFor($project,$this->login_user);
+        if(!$this->isAdmin()&&!Store::canDo($level,'manage_permissions')){
+            $this->flash('Only an admin or a Supervisor of this pipeline can change permissions.');
+            return $this->back();
+        }
         $visibility=trim((string)$this->request->getPost('visibility'));
         if(!in_array($visibility,array('inherit','restricted'),true))$visibility='inherit';
+        $roleLevels=$this->postedLevels('role_level');
+        $userLevels=$this->postedLevels('user_level');
+        // A non-admin Supervisor cannot lock themselves out of the pipeline.
+        if(!$this->isAdmin()&&$visibility==='restricted')
+            $userLevels[(int)$this->login_user->id]='supervise';
         $this->store->saveProject((int)$project->id,$project->name,$project->description,
             $project->color,$visibility,(int)$project->linked_project_id);
-        $this->store->setGrantLevels((int)$project->id,$this->postedLevels('role_level'),$this->postedLevels('user_level'));
+        $this->store->setGrantLevels((int)$project->id,$roleLevels,$userLevels);
         $this->flash('Permissions saved for '.$project->name.'.');return $this->back();
     }
 }

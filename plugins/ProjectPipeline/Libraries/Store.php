@@ -3,7 +3,7 @@ namespace ProjectPipeline\Libraries;
 class Store {
     private $db; private $prefix; private $ensured=false;
     public static $stages=array('idea'=>'Idea','feature'=>'Features','ui'=>'UI Mockup','database'=>'Database Design','frontend'=>'Frontend','backend'=>'Backend');
-    public static $statuses=array('todo'=>'To Do','in_progress'=>'In Progress','review'=>'In Review','done'=>'Done');
+    public static $statuses=array('todo'=>'To Do','in_progress'=>'In Progress','review'=>'In Review','done'=>'Complete');
     // Permission levels, lowest to highest. Admin is always supervise.
     public static $levels=array('none'=>'No access','view'=>'View only','edit'=>'Edit','supervise'=>'Supervise');
     public static function levelRank($level){$r=array('none'=>0,'view'=>1,'edit'=>2,'supervise'=>3);return $r[$level]??0;}
@@ -11,6 +11,7 @@ class Store {
     // Pure permission decision, unit-tested: what may a level do?
     public static function canDo($level,$action){
         $need=array('view'=>'view','add'=>'edit','edit_item'=>'edit','convert'=>'edit',
+            'create_pipeline'=>'edit','manage_permissions'=>'supervise',
             'status'=>'supervise','assign'=>'supervise','select'=>'supervise','delete_item'=>'supervise');
         if(!isset($need[$action]))return false;
         return self::levelRank($level)>=self::levelRank($need[$action]);
@@ -20,6 +21,20 @@ class Store {
         if($isAdmin)return 'supervise';
         if($visibility==='restricted')return self::validLevel($projectGrantLevel?:'none');
         return self::validLevel($pluginLevel?:'none');
+    }
+    // Pure pipeline-creation decision, unit-tested. A pipeline only exists
+    // inside a RISE project: no project id = no creation, ever.
+    public static function creationPlan($riseProjectId,$level){
+        if((int)$riseProjectId<=0)return 'no_project';
+        if(!self::canDo($level,'create_pipeline'))return 'forbidden';
+        return 'create';
+    }
+    // Pure assignee rule, unit-tested: only RISE project members (or nobody)
+    // may be assigned in a pipeline. 0 = Unassigned, always allowed.
+    public static function assigneeAllowed($assigneeId,$memberIds){
+        $assigneeId=(int)$assigneeId;
+        if($assigneeId===0)return true;
+        return in_array($assigneeId,array_map('intval',(array)$memberIds),true);
     }
     // Pure conversion decision, unit-tested.
     public static function conversionPlan($stage,$alreadyConvertedId,$target){
@@ -61,6 +76,27 @@ class Store {
             if($match)$this->db->table($this->pTable())->where('id',$pp->id)->update(array('linked_project_id'=>(int)$match->id));
         }
     }
+    // Members of a RISE project: project_members rows + the project creator.
+    public function projectMemberIds($riseProjectId){
+        $ids=array();
+        try{
+            foreach($this->db->table($this->prefix.'project_members')
+                ->where('project_id',(int)$riseProjectId)->where('deleted',0)->get()->getResult() as $r)
+                $ids[]=(int)$r->user_id;
+            $proj=$this->db->table($this->prefix.'projects')->select('created_by')
+                ->where('id',(int)$riseProjectId)->where('deleted',0)->get()->getRow();
+            if($proj&&!empty($proj->created_by))$ids[]=(int)$proj->created_by;
+        }catch(\Throwable $e){}
+        return array_values(array_unique(array_filter($ids)));
+    }
+    public function projectMembers($riseProjectId){
+        $ids=$this->projectMemberIds($riseProjectId);
+        if(!$ids)return array();
+        try{return $this->db->table($this->prefix.'users')
+            ->select('id,first_name,last_name,role_id,is_admin')
+            ->whereIn('id',$ids)->where('deleted',0)->where('status','active')
+            ->orderBy('first_name')->get()->getResult();}catch(\Throwable $e){return array();}
+    }
     public function riseProjects(){try{return $this->db->table($this->prefix.'projects')->select('id,title')
         ->where('deleted',0)->orderBy('title')->get()->getResult();}catch(\Throwable $e){return array();}}
     public function riseProject($id){try{return $this->db->table($this->prefix.'projects')->select('id,title')
@@ -68,6 +104,30 @@ class Store {
     public function projectByLinked($riseProjectId){$this->ensureInstalled();
         return $this->db->table($this->pTable())->where('linked_project_id',(int)$riseProjectId)
             ->where('deleted',0)->get()->getRow();}
+    // All pipelines belonging to one RISE project (one project, many pipelines),
+    // filtered to what this user may see, each with items + my_level.
+    public function pipelinesForProject($riseProjectId,$user){$this->ensureInstalled();
+        $rows=$this->db->table($this->pTable())->where('linked_project_id',(int)$riseProjectId)
+            ->where('deleted',0)->orderBy('id')->get()->getResult();
+        $rows=array_values(array_filter($rows,function($p)use($user){return $this->canAccessProject($p,$user);}));
+        foreach($rows as $p){$p->my_level=$this->levelFor($p,$user);$this->withItems($p);}
+        return $rows;}
+    // Legacy pipelines with no RISE project (pre-v1.3). Never deleted; an admin
+    // attaches each to a project from the notice page. Auto-link runs first.
+    public function unlinkedPipelines(){$this->ensureInstalled();
+        return $this->db->table($this->pTable())->where('linked_project_id',0)
+            ->where('deleted',0)->orderBy('id')->get()->getResult();}
+    // Create a pipeline inside a RISE project. Returns new id, or 0 when the
+    // RISE project does not exist (creation without a project is impossible).
+    public function createPipeline($riseProjectId,$name,$description,$color){
+        if(!$this->riseProject($riseProjectId))return 0;
+        return $this->saveProject(0,$name,$description,$color,'inherit',(int)$riseProjectId);}
+    public function attachPipeline($pipelineId,$riseProjectId){
+        if(!$this->riseProject($riseProjectId))return false;
+        $this->ensureInstalled();
+        $this->db->table($this->pTable())->where('id',(int)$pipelineId)->where('deleted',0)
+            ->update(array('linked_project_id'=>(int)$riseProjectId,'updated_at'=>date('Y-m-d H:i:s')));
+        return true;}
     public function withItems($p){if(!$p)return null;
         $items=$this->items($p->id);$p->items=$items;$p->total=count($items);
         $p->done=count(array_filter($items,function($x){return $x->status==='done';}));
@@ -93,6 +153,7 @@ class Store {
         $this->db->query("CREATE TABLE IF NOT EXISTS `$a` (`id` INT UNSIGNED NOT NULL AUTO_INCREMENT,`project_id` INT UNSIGNED NOT NULL DEFAULT 0,`subject_type` VARCHAR(10) NOT NULL,`subject_id` INT UNSIGNED NOT NULL,`level` VARCHAR(20) NOT NULL DEFAULT 'edit',PRIMARY KEY(`id`),UNIQUE KEY `uniq`(`project_id`,`subject_type`,`subject_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         $this->db->query("CREATE TABLE IF NOT EXISTS `$s` (`setting_key` VARCHAR(60) NOT NULL,`setting_value` VARCHAR(255) NULL,PRIMARY KEY(`setting_key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         $this->seed();
+        try{$this->autoLink();}catch(\Throwable $e){}
     }
     public function uninstall(){foreach(array($this->iTable(),$this->aTable(),$this->sTable(),$this->pTable()) as $t)$this->db->query("DROP TABLE IF EXISTS `$t`");}
     public function setting($key,$default=''){try{$r=$this->db->table($this->sTable())->where('setting_key',$key)->get()->getRow();return $r?$r->setting_value:$default;}catch(\Throwable $e){return $default;}}
@@ -177,6 +238,9 @@ class Store {
         $this->ensureInstalled();
         if(!in_array($visibility,array('inherit','restricted'),true))$visibility='inherit';
         $linkedProjectId=(int)$linkedProjectId;if($linkedProjectId&&!$this->riseProject($linkedProjectId))$linkedProjectId=0;
+        if(!$id&&!$linkedProjectId)return 0; // v1.3: no pipeline without a RISE project
+        if($id&&!$linkedProjectId){ // editing never orphans a pipeline
+            $existing=$this->project($id);$linkedProjectId=$existing?(int)$existing->linked_project_id:0;}
         $data=array('name'=>$name,'description'=>$description,'color'=>$color?:'#0000FE','visibility'=>$visibility,'linked_project_id'=>$linkedProjectId,'updated_at'=>date('Y-m-d H:i:s'));
         if($id){$this->db->table($this->pTable())->where('id',(int)$id)->update($data);return (int)$id;}
         $slug=trim(preg_replace('/[^a-z0-9]+/','-',strtolower($name)),'-')?:'project';$base=$slug;$n=2;
@@ -210,9 +274,12 @@ class Store {
         $existing=$this->convertedFeature($idea->id);
         $plan=self::conversionPlan($idea->stage,$existing?(int)$existing->id:0,'feature');
         if($plan!=='create')return array('result'=>$plan,'item'=>$existing);
+        $pipeline=$this->project($idea->project_id);
+        $memberIds=$pipeline?$this->projectMemberIds($pipeline->linked_project_id):array();
+        $assignee=self::assigneeAllowed($idea->assignee_id,$memberIds)?(int)$idea->assignee_id:0;
         $this->db->table($this->iTable())->insert(array('project_id'=>(int)$idea->project_id,'stage'=>'feature',
             'title'=>$idea->title,'description'=>$idea->description,'version'=>'','selected'=>1,
-            'assignee_id'=>(int)$idea->assignee_id,'status'=>'todo','sort_order'=>0,
+            'assignee_id'=>$assignee,'status'=>'todo','sort_order'=>0,
             'converted_from_id'=>(int)$idea->id,'converted_task_id'=>0,'created_by'=>(int)$userId,
             'deleted'=>0,'created_at'=>date('Y-m-d H:i:s'),'updated_at'=>date('Y-m-d H:i:s')));
         return array('result'=>'create','item'=>$this->item((int)$this->db->insertID()));
@@ -233,7 +300,7 @@ class Store {
         $desc.=($desc?"\n\n":'').'Created from Project Pipeline feature: '.$feature->title;
         $this->db->table($this->prefix.'tasks')->insert(array(
             'title'=>$feature->title,'description'=>$desc,'project_id'=>(int)$project->linked_project_id,
-            'milestone_id'=>0,'assigned_to'=>(int)$feature->assignee_id,'status'=>'to_do','status_id'=>$statusId,
+            'milestone_id'=>0,'assigned_to'=>self::assigneeAllowed($feature->assignee_id,$this->projectMemberIds($project->linked_project_id))?(int)$feature->assignee_id:0,'status'=>'to_do','status_id'=>$statusId,
             'priority_id'=>0,'points'=>1,'labels'=>'','collaborators'=>'','blocking'=>'','blocked_by'=>'',
             'parent_task_id'=>0,'ticket_id'=>0,'context'=>'project','created_by'=>(int)$userId,
             'created_date'=>date('Y-m-d'),'deleted'=>0));

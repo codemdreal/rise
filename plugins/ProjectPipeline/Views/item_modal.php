@@ -19,7 +19,7 @@
       <textarea name="description" id="pp-item-desc" rows="3" class="form-control"></textarea>
       <div id="pp-supervise-fields">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
-          <div><label style="font-weight:600">Assignee</label><select name="assignee_id" id="pp-item-assignee" class="form-control">
+          <div><label style="font-weight:600">Assignee <span style="color:#98a2b3;font-weight:500">(project members only)</span></label><select name="assignee_id" id="pp-item-assignee" class="form-control">
             <option value="0">Unassigned</option>
             <?php foreach($staff_list as $u): ?><option value="<?php echo (int)$u->id; ?>"><?php echo $esc(trim($u->first_name.' '.$u->last_name)); ?></option><?php endforeach; ?></select></div>
           <div><label style="font-weight:600">Status</label><select name="status" id="pp-item-status" class="form-control">
@@ -63,6 +63,16 @@
   document.getElementById('pp-modal-cancel').onclick=function(){modal.style.display='none';pending=null;};
   document.getElementById('pp-modal-ok').onclick=function(){modal.style.display='none';if(pending)pending.submit();};
   function set(id,v){var e=document.getElementById(id);if(e)e.value=v;}
+  function fillAssignees(btn,selectedId){
+    var sel=document.getElementById('pp-item-assignee');if(!sel)return;
+    var members=[];try{members=JSON.parse(btn.dataset.members||'[]');}catch(e){}
+    sel.innerHTML='';
+    var none=document.createElement('option');none.value='0';none.textContent='Unassigned';sel.appendChild(none);
+    members.forEach(function(m){var o=document.createElement('option');
+      o.value=m.id;o.textContent=m.name;sel.appendChild(o);});
+    sel.value=String(selectedId||0);
+    if(sel.selectedIndex<0)sel.value='0';
+  }
   function openItem(level){
     var sup=level==='supervise';
     document.getElementById('pp-supervise-fields').style.display=sup?'block':'none';
@@ -77,6 +87,7 @@
     set('pp-item-id','');set('pp-item-project',b.dataset.project);set('pp-item-stage',b.dataset.stage);
     set('pp-item-return',b.dataset.return||'');
     document.getElementById('pp-item-modal-title').textContent='Add item';
+    fillAssignees(b,0);
     openItem(b.dataset.level);};});
   document.querySelectorAll('.pp-edit-item').forEach(function(b){b.onclick=function(){
     set('pp-item-id',b.dataset.id);set('pp-item-project',b.dataset.project);set('pp-item-stage',b.dataset.stage);
@@ -85,6 +96,7 @@
     set('pp-item-return',b.dataset.return||'');
     document.getElementById('pp-item-selected').checked=b.dataset.selected==='1';
     document.getElementById('pp-item-modal-title').textContent='Edit item';
+    fillAssignees(b,b.dataset.assignee);
     openItem(b.dataset.level);};});
   document.getElementById('pp-item-cancel').onclick=function(){itemModal.style.display='none';};
   itemModal.addEventListener('click',function(e){if(e.target===itemModal)itemModal.style.display='none';});

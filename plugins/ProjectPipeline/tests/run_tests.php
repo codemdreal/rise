@@ -20,16 +20,16 @@ check('restricted supervise grant',Store::resolveLevel(false,'none','restricted'
 check('bad level none',Store::resolveLevel(false,'bogus','inherit',null),'none');
 
 // action matrix per level
-foreach(array('view','add','edit_item','convert','status','assign','select','delete_item') as $a)
+foreach(array('view','add','edit_item','convert','status','assign','select','delete_item','create_pipeline','manage_permissions') as $a)
     check("none cannot $a",Store::canDo('none',$a),false);
 check('view can view',Store::canDo('view','view'),true);
-foreach(array('add','edit_item','convert','status','assign','select','delete_item') as $a)
+foreach(array('add','edit_item','convert','status','assign','select','delete_item','create_pipeline','manage_permissions') as $a)
     check("view cannot $a",Store::canDo('view',$a),false);
-foreach(array('view','add','edit_item','convert') as $a)
+foreach(array('view','add','edit_item','convert','create_pipeline') as $a)
     check("edit can $a",Store::canDo('edit',$a),true);
-foreach(array('status','assign','select','delete_item') as $a)
+foreach(array('status','assign','select','delete_item','manage_permissions') as $a)
     check("edit cannot $a",Store::canDo('edit',$a),false);
-foreach(array('view','add','edit_item','convert','status','assign','select','delete_item') as $a)
+foreach(array('view','add','edit_item','convert','status','assign','select','delete_item','create_pipeline','manage_permissions') as $a)
     check("supervise can $a",Store::canDo('supervise',$a),true);
 check('unknown action denied',Store::canDo('supervise','bogus'),false);
 
@@ -41,6 +41,39 @@ check('feature->task create',Store::conversionPlan('feature',0,'task'),'create')
 check('feature->task dedupe',Store::conversionPlan('feature',7,'task'),'already');
 check('idea->task wrong',Store::conversionPlan('idea',0,'task'),'wrong_stage');
 check('ui->task wrong',Store::conversionPlan('ui',0,'task'),'wrong_stage');
+
+// v1.3 project-dependent creation: no project = no pipeline, ever
+check('create without project rejected (supervise)',Store::creationPlan(0,'supervise'),'no_project');
+check('create without project rejected (edit)',Store::creationPlan(0,'edit'),'no_project');
+check('create in project edit',Store::creationPlan(4,'edit'),'create');
+check('create in project supervise',Store::creationPlan(4,'supervise'),'create');
+check('create in project view forbidden',Store::creationPlan(4,'view'),'forbidden');
+check('create in project none forbidden',Store::creationPlan(4,'none'),'forbidden');
+check('create negative project rejected',Store::creationPlan(-3,'supervise'),'no_project');
+
+// v1.3 structure: no sidebar menu, tab-only entry, status labels clear
+$index=file_get_contents(__DIR__.'/../index.php');
+check('sidebar menu removed',strpos($index,'app_filter_staff_left_menu'),false);
+check('project tab hook kept',strpos($index,'app_filter_team_members_project_details_tab')!==false,true);
+$tab=file_get_contents(__DIR__.'/../Views/tab.php');
+check('tab has New Pipeline',strpos($tab,'New Pipeline')!==false,true);
+check('tab has Permissions popup',strpos($tab,'pp-permissions-modal')!==false,true);
+check('tab has no standalone link',strpos($tab,"get_uri('project_pipeline')"),false);
+check('status label complete',Store::$statuses['done'],'Complete');
+check('status label todo',Store::$statuses['todo'],'To Do');
+check('status label in progress',Store::$statuses['in_progress'],'In Progress');
+check('status label review',Store::$statuses['review'],'In Review');
+$board=file_get_contents(__DIR__.'/../Views/board.php');
+check('board shows assignee avatar',strpos($board,'initials($assigneeName)')!==false,true);
+check('board shows status badge',strpos($board,'statusBg')!==false,true);
+
+// assignee: project members only
+check('assignee member allowed',Store::assigneeAllowed(7,array(7,9)),true);
+check('assignee outsider rejected',Store::assigneeAllowed(42,array(7,9)),false);
+check('assignee unassigned allowed',Store::assigneeAllowed(0,array(7)),true);
+check('assignee no members rejects all',Store::assigneeAllowed(7,array()),false);
+check('board members json',strpos($board,'data-members')!==false,true);
+check('three-dot menu',strpos($board,'pp-menu-btn')!==false,true);
 
 echo $fail? "$fail/$n FAILED\n" : "all $n tests passed\n";
 exit($fail?1:0);

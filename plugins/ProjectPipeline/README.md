@@ -34,3 +34,24 @@ Feature -> real RISE Task in the linked project (deduped via
 converted_task_id, task link badge). Convert requires Edit or above.
 Existing grants migrate to Edit; existing default (all staff) stays Edit
 until an admin changes the default level.
+
+## v1.3.0 — Project-dependent pipelines (tab only)
+Pipelines belong to a RISE project, like Brainstorming boards. No sidebar
+menu, no standalone creation: open a project -> Project Pipeline tab ->
+New Pipeline. One project can have many pipelines (cards -> board, back to
+list). Creating needs Edit or above (View cannot create); without a project
+creation is rejected server-side. The old standalone page is only a notice,
+plus an admin rescue list to attach legacy unlinked pipelines to a project
+(auto-link still runs first; AI Tutor stays on RISE project 4).
+Permissions live in a dedicated Permissions popup (button on each pipeline
+card/board): admin manages plugin + pipeline levels; a Supervisor of a
+pipeline manages that pipeline's levels; Edit/View cannot manage
+permissions (server-enforced, supervisor cannot lock themselves out).
+Item rows: clear status badge outside (To Do / In Progress / In Review /
+Complete, colour + icon), assignee avatar + name outside, and Edit /
+Convert to Feature / Convert to Task / Delete inside a three-dot menu
+(View: no menu; Edit: edit+convert; Supervise: +delete).
+Assignees: only members of the RISE project (project_members + creator)
+can be assigned — dropdown lists project members only and the server
+rejects anyone outside the project. New items auto-assign to the creator
+only when they are a project member.
